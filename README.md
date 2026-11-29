@@ -47,6 +47,12 @@ npm test
 
 Os dados locais ficam em `~/.local/share/PrazoCerto` (Linux), `~/Library/Application Support/PrazoCerto` (macOS) ou `%APPDATA%\PrazoCerto` (Windows).
 
+## Isolated instance
+
+One process, one volume, one SQLite.
+This app is not a multi-user HTTPS site.
+See [docs/INSTANCE.md](docs/INSTANCE.md).
+
 ## Licença
 
 MIT. Copyright © 2026.
