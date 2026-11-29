@@ -1,0 +1,71 @@
+name: Windows installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      attach_release_tag:
+        description: Existing GitHub release tag to attach the exe zip (empty = artifact only)
+        required: false
+        type: string
+        default: ""
+  pull_request:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      # Same PyInstaller command as INSTALL.bat / compiler_windows.bat
+      # (--name "Prazo Certo"). Do not duplicate the flags here.
+      - name: Build Prazo Certo.exe
+        shell: cmd
+        run: compiler_windows.bat
+
+      - name: Zip onedir
+        shell: pwsh
+        run: |
+          $exe = Join-Path "dist" "Prazo Certo\Prazo Certo.exe"
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw "Prazo Certo.exe was not produced"
+          }
+          if (Test-Path "Prazo-Certo-Windows-exe.zip") {
+            Remove-Item "Prazo-Certo-Windows-exe.zip"
+          }
+          tar -a -c -f Prazo-Certo-Windows-exe.zip -C dist "Prazo Certo"
+
+      - name: Upload zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Prazo-Certo-Windows-exe
+          path: Prazo-Certo-Windows-exe.zip
+          if-no-files-found: error
+
+      - name: Attach zip to GitHub Release
+        if: >-
+          (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+          || (github.event_name == 'workflow_dispatch' && inputs.attach_release_tag != '')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $env:GITHUB_REF_NAME
+          } else {
+            '${{ inputs.attach_release_tag }}'
+          }
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            throw "Release tag is empty"
+          }
+          gh release upload $tag Prazo-Certo-Windows-exe.zip --clobber
