@@ -13,8 +13,8 @@ echo.
 python --version >nul 2>&1
 if errorlevel 1 (
     echo [ERRO] Python não está instalado ou não está no PATH.
-    pause
-    exit /b
+    if not defined CI pause
+    exit /b 1
 )
 
 :: Criar venv se não existir
@@ -94,9 +94,14 @@ echo  ==========================================
 if exist "dist\Prazo Certo\Prazo Certo.exe" (
     echo    Compilação concluída.
     echo    EXE : dist\Prazo Certo\Prazo Certo.exe
+    echo  ==========================================
+    echo.
+    if not defined CI pause
+    exit /b 0
 ) else (
     echo    [ERRO] A compilação falhou.
+    echo  ==========================================
+    echo.
+    if not defined CI pause
+    exit /b 1
 )
-echo  ==========================================
-echo.
-pause
