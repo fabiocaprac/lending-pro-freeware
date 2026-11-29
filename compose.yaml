@@ -1,10 +1,13 @@
 # One Compose project = one customer = one process, one volume, one SQLite.
-# This file does not create a public HTTPS site.
+# HTTPS for one shop is the Caddy service (profile "tls").
 #
-# Customer A:
+# HTTP on this host (no public certificate):
 #   COMPOSE_PROJECT_NAME=prazocerto-loja-a PRAZO_CERTO_PORT=34001 docker compose up -d --build
-# Customer B:
-#   COMPOSE_PROJECT_NAME=prazocerto-loja-b PRAZO_CERTO_PORT=34002 docker compose up -d --build
+#
+# HTTPS on one subdomain:
+#   COMPOSE_PROJECT_NAME=prazocerto-loja-a \
+#     PRAZO_CERTO_HOST=loja-a.example.com \
+#     docker compose --profile tls up -d --build
 
 name: prazo-certo-instance
 
@@ -14,7 +17,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "${PRAZO_CERTO_PORT:-34001}:34001"
+      - "${PRAZO_CERTO_BIND:-127.0.0.1}:${PRAZO_CERTO_PORT:-34001}:34001"
     volumes:
       - data:/data
     environment:
@@ -34,5 +37,24 @@ services:
       timeout: 5s
       retries: 3
 
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    ports:
+      - "${PRAZO_CERTO_HTTP_PORT:-80}:80"
+      - "${PRAZO_CERTO_HTTPS_PORT:-443}:443"
+    environment:
+      PRAZO_CERTO_HOST: ${PRAZO_CERTO_HOST:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      prazo-certo:
+        condition: service_healthy
+
 volumes:
   data:
+  caddy_data:
+  caddy_config:
