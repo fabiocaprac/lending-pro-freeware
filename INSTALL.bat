@@ -1,36 +1,37 @@
 @echo off
 setlocal enabledelayedexpansion
-title Lending Pro Freeware — Installation
+chcp 65001 >nul
+title Prazo Certo — Instalação
 color 0A
 
 echo.
 echo  ==========================================================
-echo    Lending Pro Freeware  ^|  Installation automatique Windows
+echo    Prazo Certo  ^|  Instalação automática no Windows
 echo  ==========================================================
 echo.
-echo  Ce programme va installer Lending Pro Freeware sur votre ordinateur.
-echo  L'operation peut prendre entre 5 et 10 minutes.
-echo  Merci de ne PAS fermer cette fenetre.
+echo  Este programa instala o Prazo Certo neste computador.
+echo  A operação pode levar de 5 a 10 minutos.
+echo  Não feche esta janela.
 echo.
-echo  Appuyez sur une touche pour commencer...
+echo  Pressione uma tecla para começar...
 pause >nul
 
 :: ──────────────────────────────────────────────────────
-:: ETAPE 1 — Verifier / Installer Python
+:: ETAPA 1 — Verificar / instalar Python
 :: ──────────────────────────────────────────────────────
 echo.
-echo  [1/5] Verification de Python...
+echo  [1/5] Verificando o Python...
 echo  ──────────────────────────────────────────────────────
 
 python --version >nul 2>&1
 if not errorlevel 1 (
-    for /f "tokens=*" %%v in ('python --version 2^>^&1') do echo        OK : %%v detecte.
+    for /f "tokens=*" %%v in ('python --version 2^>^&1') do echo        OK : %%v encontrado.
     goto :python_ok
 )
 
-:: Python introuvable → telechargement automatique
-echo        Python non detecte. Telechargement en cours...
-echo        ^(Connexion Internet requise^)
+:: Python não encontrado → download automático
+echo        Python não encontrado. Baixando...
+echo        ^(É preciso estar conectado à internet.^)
 echo.
 
 powershell -NoProfile -Command ^
@@ -38,64 +39,64 @@ powershell -NoProfile -Command ^
 
 if not exist "%TEMP%\python_setup.exe" (
     echo.
-    echo  [ERREUR] Telechargement de Python impossible.
-    echo           Verifiez votre connexion Internet, puis reessayez.
+    echo  [ERRO] Não foi possível baixar o Python.
+    echo         Verifique a internet e tente de novo.
     echo.
     pause
     exit /b 1
 )
 
-echo        Installation de Python 3.11 ^(patientez...^)
+echo        Instalando Python 3.11 ^(aguarde...^)
 "%TEMP%\python_setup.exe" /quiet InstallAllUsers=0 PrependPath=1 Include_launcher=0 Include_test=0
 del /q "%TEMP%\python_setup.exe" 2>nul
 
-:: Ajouter Python au PATH de la session courante
+:: Adicionar Python ao PATH desta sessão
 set "PY_HOME=%LOCALAPPDATA%\Programs\Python\Python311"
 set "PATH=%PY_HOME%;%PY_HOME%\Scripts;%PATH%"
 
-:: Verifier que Python fonctionne maintenant
+:: Verificar se o Python funciona agora
 python --version >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo  [ERREUR] L'installation Python a echoue.
-    echo           Redemarrez votre PC puis relancez ce fichier.
+    echo  [ERRO] A instalação do Python falhou.
+    echo         Reinicie o PC e execute este arquivo de novo.
     echo.
     pause
     exit /b 1
 )
-echo        Python installe avec succes !
+echo        Python instalado.
 
 :python_ok
 
 :: ──────────────────────────────────────────────────────
-:: ETAPE 2 — Environnement virtuel
+:: ETAPA 2 — Ambiente virtual
 :: ──────────────────────────────────────────────────────
 echo.
-echo  [2/5] Preparation de l'environnement de compilation...
+echo  [2/5] Preparando o ambiente de compilação...
 echo  ──────────────────────────────────────────────────────
 
-:: Supprimer un eventuel venv precedent
+:: Remover um venv anterior, se existir
 if exist "venv_win" (
-    echo        Nettoyage de l'ancien environnement...
+    echo        Limpando o ambiente antigo...
     rmdir /s /q "venv_win"
 )
 
 python -m venv venv_win >nul 2>&1
 if errorlevel 1 (
-    echo  [ERREUR] Impossible de creer l'environnement virtuel.
+    echo  [ERRO] Não foi possível criar o ambiente virtual.
     pause
     exit /b 1
 )
 
 call venv_win\Scripts\activate.bat
-echo        Environnement pret.
+echo        Ambiente pronto.
 
 :: ──────────────────────────────────────────────────────
-:: ETAPE 3 — Installation des bibliotheques
+:: ETAPA 3 — Bibliotecas
 :: ──────────────────────────────────────────────────────
 echo.
-echo  [3/5] Installation des bibliotheques Python...
-echo        ^(2 a 4 minutes — patientez...^)
+echo  [3/5] Instalando as bibliotecas Python...
+echo        ^(2 a 4 minutos — aguarde...^)
 echo  ──────────────────────────────────────────────────────
 
 pip install --upgrade pip --quiet
@@ -104,38 +105,40 @@ pip install pyinstaller --quiet
 
 if errorlevel 1 (
     echo.
-    echo  [ERREUR] Installation des bibliotheques echouee.
-    echo           Verifiez votre connexion Internet, puis reessayez.
+    echo  [ERRO] Falha ao instalar as bibliotecas.
+    echo         Verifique a internet e tente de novo.
     echo.
     pause
     exit /b 1
 )
-echo        Toutes les bibliotheques sont installes.
+echo        Bibliotecas instaladas.
 
 :: ──────────────────────────────────────────────────────
-:: ETAPE 4 — Compilation de l'application
+:: ETAPA 4 — Compilação
 :: ──────────────────────────────────────────────────────
 echo.
-echo  [4/5] Compilation de l'application...
-echo        ^(1 a 2 minutes — patientez...^)
+echo  [4/5] Compilando o aplicativo...
+echo        ^(1 a 2 minutos — aguarde...^)
 echo  ──────────────────────────────────────────────────────
 
-:: Tentative de conversion de l'icone Mac (.icns) en Windows (.ico)
+:: Tentar converter o ícone Mac (.icns) para Windows (.ico)
 if exist "icon.icns" (
     python -c "from PIL import Image; img = Image.open('icon.icns'); img.save('icon.ico', format='ICO', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])" 2>nul
 )
 
-:: Nettoyage des anciens builds
+:: Limpar builds antigos (incluindo o nome freeware antigo)
 if exist "build" rmdir /s /q "build"
 if exist "dist\Lending Pro Freeware" rmdir /s /q "dist\Lending Pro Freeware"
 if exist "Lending Pro Freeware.spec" del /q "Lending Pro Freeware.spec"
+if exist "dist\Prazo Certo" rmdir /s /q "dist\Prazo Certo"
+if exist "Prazo Certo.spec" del /q "Prazo Certo.spec"
 
-:: Commande PyInstaller (avec ou sans icone)
+:: Comando PyInstaller (com ou sem ícone)
 set "ICON_PARAM="
 if exist "icon.ico" set "ICON_PARAM=--icon icon.ico"
 
 pyinstaller ^
-    --name "Lending Pro Freeware" ^
+    --name "Prazo Certo" ^
     --windowed ^
     --onedir ^
     --noconfirm ^
@@ -177,66 +180,70 @@ pyinstaller ^
 
 if errorlevel 1 (
     echo.
-    echo  [ERREUR] La compilation a echoue.
-    echo           Lisez les messages d'erreur ci-dessus.
+    echo  [ERRO] A compilação falhou.
+    echo         Leia as mensagens de erro acima.
     echo.
     pause
     exit /b 1
 )
 
-if not exist "dist\Lending Pro Freeware\Lending Pro Freeware.exe" (
+if not exist "dist\Prazo Certo\Prazo Certo.exe" (
     echo.
-    echo  [ERREUR] Le fichier .exe est introuvable apres compilation.
+    echo  [ERRO] O arquivo .exe não foi encontrado depois da compilação.
     pause
     exit /b 1
 )
 
-echo        Application compilee avec succes !
+echo        Aplicativo compilado.
 
 :: ──────────────────────────────────────────────────────
-:: ETAPE 5 — Raccourci sur le Bureau
+:: ETAPA 5 — Atalho na Área de trabalho
 :: ──────────────────────────────────────────────────────
 echo.
-echo  [5/5] Creation du raccourci sur le Bureau...
+echo  [5/5] Criando o atalho na Área de trabalho...
 echo  ──────────────────────────────────────────────────────
 
-set "EXE_PATH=%~dp0dist\Lending Pro Freeware\Lending Pro Freeware.exe"
-set "WORK_DIR=%~dp0dist\Lending Pro Freeware"
-set "SHORTCUT=%USERPROFILE%\Desktop\Lending Pro Freeware.lnk"
+set "EXE_PATH=%~dp0dist\Prazo Certo\Prazo Certo.exe"
+set "WORK_DIR=%~dp0dist\Prazo Certo"
+set "SHORTCUT=%USERPROFILE%\Desktop\Prazo Certo.lnk"
+set "OLD_SHORTCUT=%USERPROFILE%\Desktop\Lending Pro Freeware.lnk"
 set "ICO=%~dp0icon.ico"
+
+if exist "%OLD_SHORTCUT%" del /q "%OLD_SHORTCUT%" 2>nul
 
 powershell -NoProfile -Command ^
     "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%SHORTCUT%'); $s.TargetPath = '%EXE_PATH%'; $s.WorkingDirectory = '%WORK_DIR%'; if (Test-Path '%ICO%') { $s.IconLocation = '%ICO%' }; $s.Save()"
 
 if exist "%SHORTCUT%" (
-    echo        Raccourci cree sur le Bureau.
+    echo        Atalho criado na Área de trabalho.
 ) else (
-    echo        ^(Raccourci non cree — lancez l'app depuis dist\Lending Pro Freeware\^)
+    echo        ^(Atalho não criado — abra o app em dist\Prazo Certo\^)
 )
 
 :: ──────────────────────────────────────────────────────
-:: NETTOYAGE
+:: LIMPEZA
 :: ──────────────────────────────────────────────────────
 echo.
-echo  Nettoyage des fichiers temporaires...
+echo  Limpando arquivos temporários...
 if exist "venv_win" rmdir /s /q "venv_win"
 if exist "build" rmdir /s /q "build"
 if exist "Lending Pro Freeware.spec" del /q "Lending Pro Freeware.spec"
+if exist "Prazo Certo.spec" del /q "Prazo Certo.spec"
 
 :: ──────────────────────────────────────────────────────
-:: SUCCES
+:: SUCESSO
 :: ──────────────────────────────────────────────────────
 echo.
 echo  ==========================================================
-echo    Installation terminee avec succes !
+echo    Instalação concluída.
 echo  ==========================================================
 echo.
-echo    Un raccourci "Lending Pro Freeware" a ete cree sur
-echo    votre Bureau. Double-cliquez dessus pour lancer
-echo    l'application.
+echo    Um atalho "Prazo Certo" foi criado na Área de
+echo    trabalho. Dê dois cliques nele para abrir o
+echo    aplicativo.
 echo.
-echo    IMPORTANT : Ne deplacez pas ni ne supprimez le
-echo    dossier dans lequel vous avez extrait ce ZIP,
-echo    sinon le raccourci ne fonctionnera plus.
+echo    IMPORTANTE: não mova nem apague a pasta em que
+echo    você extraiu este ZIP, senão o atalho deixa de
+echo    funcionar.
 echo.
 pause

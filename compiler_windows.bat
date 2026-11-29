@@ -1,53 +1,56 @@
 @echo off
-title Compilation Windows - Lending Pro Freeware
+chcp 65001 >nul
+title Compilação Windows — Prazo Certo
 color 0B
 echo.
 echo  ==========================================
-echo    Compilation .exe — Lending Pro Freeware
-echo    (Usage developpeur)
+echo    Compilação .exe — Prazo Certo
+echo    (Uso do desenvolvedor)
 echo  ==========================================
 echo.
 
-:: Verifier Python
+:: Verificar Python
 python --version >nul 2>&1
 if errorlevel 1 (
-    echo [ERREUR] Python n'est pas installe ou absent du PATH.
+    echo [ERRO] Python não está instalado ou não está no PATH.
     pause
     exit /b
 )
 
-:: Creer venv si absent
+:: Criar venv se não existir
 if not exist "venv_win" (
-    echo [1/4] Creation de l'environnement virtuel...
+    echo [1/4] Criando o ambiente virtual...
     python -m venv venv_win
 )
 
-:: Activer et installer
-echo [2/4] Installation des dependances...
+:: Ativar e instalar
+echo [2/4] Instalando as dependências...
 call venv_win\Scripts\activate.bat
 pip install --upgrade pip --quiet
 pip install -r requirements.txt --quiet
 pip install pyinstaller --quiet
 
-:: Convertir l'icone si possible
+:: Converter o ícone se possível
 if exist "icon.icns" (
     python -c "from PIL import Image; img = Image.open('icon.icns'); img.save('icon.ico', format='ICO', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])" 2>nul
 )
 
-:: Nettoyage
-echo [3/4] Nettoyage des anciens builds...
+:: Limpeza
+echo [3/4] Limpando builds antigos...
 if exist "build" rmdir /s /q "build"
 if exist "dist\Lending Pro Freeware" rmdir /s /q "dist\Lending Pro Freeware"
 if exist "Lending Pro Freeware.spec" del /q "Lending Pro Freeware.spec"
+if exist "dist\Prazo Certo" rmdir /s /q "dist\Prazo Certo"
+if exist "Prazo Certo.spec" del /q "Prazo Certo.spec"
 
-:: Compiler
-echo [4/4] Compilation PyInstaller (1-2 minutes)...
+:: Compilar
+echo [4/4] Compilação PyInstaller (1-2 minutos)...
 
 set "ICON_PARAM="
 if exist "icon.ico" set "ICON_PARAM=--icon icon.ico"
 
 pyinstaller ^
-    --name "Lending Pro Freeware" ^
+    --name "Prazo Certo" ^
     --windowed ^
     --onedir ^
     --noconfirm ^
@@ -88,11 +91,11 @@ pyinstaller ^
 
 echo.
 echo  ==========================================
-if exist "dist\Lending Pro Freeware\Lending Pro Freeware.exe" (
-    echo    Compilation reussie !
-    echo    EXE : dist\Lending Pro Freeware\Lending Pro Freeware.exe
+if exist "dist\Prazo Certo\Prazo Certo.exe" (
+    echo    Compilação concluída.
+    echo    EXE : dist\Prazo Certo\Prazo Certo.exe
 ) else (
-    echo    [ERREUR] Compilation echouee.
+    echo    [ERRO] A compilação falhou.
 )
 echo  ==========================================
 echo.

@@ -1,32 +1,32 @@
 #!/bin/bash
 # ============================================================
 #  create_windows_zip.sh
-#  Lance depuis le Mac — crée le ZIP Windows de Lending Pro Freeware
-#  Usage : bash create_windows_zip.sh
+#  Cria o ZIP Windows do Prazo Certo
+#  Uso: bash create_windows_zip.sh
 # ============================================================
 
 set -e
 cd "$(dirname "$0")"
 
-APP_NAME="Lending-Pro-Freeware-Windows"
+APP_NAME="Prazo-Certo-Windows"
 ZIP_FILE="${APP_NAME}.zip"
 
 echo ""
 echo "  ======================================================"
-echo "   Lending Pro Freeware — Création du paquet Windows"
+echo "   Prazo Certo — Pacote Windows"
 echo "  ======================================================"
 echo ""
 
-# Supprimer un ancien ZIP s'il existe
+# Remover um ZIP antigo, se existir
 if [ -f "$ZIP_FILE" ]; then
-    echo "  🗑  Ancien paquet supprimé : $ZIP_FILE"
+    echo "  ZIP antigo removido: $ZIP_FILE"
     rm -f "$ZIP_FILE"
 fi
 
-echo "  📦  Création du ZIP en cours..."
+echo "  Criando o ZIP..."
 echo ""
 
-# Créer le ZIP avec uniquement les fichiers nécessaires
+# ZIP só com os arquivos necessários
 zip -r "$ZIP_FILE" \
     "main.py" \
     "app_config.py" \
@@ -51,24 +51,24 @@ zip -r "$ZIP_FILE" \
     -x "*.pyc" \
     2>/dev/null
 
-# Ajouter l'icone Windows si elle existe
+# Incluir o ícone Windows, se existir
 if [ -f "icon.ico" ]; then
     zip -u "$ZIP_FILE" "icon.ico" 2>/dev/null
-    echo "  🎨  Icône Windows incluse."
+    echo "  Ícone Windows incluído."
 fi
 
 echo ""
 echo "  ======================================================"
-echo "   ✅  Paquet créé avec succès !"
+echo "   Pacote criado."
 echo "  ======================================================"
 echo ""
-echo "   Fichier : $(pwd)/$ZIP_FILE"
+echo "   Arquivo : $(pwd)/$ZIP_FILE"
 SIZE=$(du -sh "$ZIP_FILE" | cut -f1)
-echo "   Taille  : $SIZE"
+echo "   Tamanho : $SIZE"
 echo ""
-echo "   Envoyez ce fichier ZIP à votre ami/client Windows."
-echo "   Il devra :"
-echo "     1. Extraire le ZIP dans un dossier permanent"
-echo "     2. Double-cliquer sur INSTALL.bat"
-echo "     3. Attendre 5-10 min (installation automatique)"
+echo "   Envie este ZIP ao cliente Windows."
+echo "   Ele deve:"
+echo "     1. Extrair o ZIP em uma pasta permanente"
+echo "     2. Dar dois cliques em INSTALL.bat"
+echo "     3. Esperar 5 a 10 min (instalação automática)"
 echo ""

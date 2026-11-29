@@ -1,38 +1,39 @@
 @echo off
-title Lending Pro Freeware
+chcp 65001 >nul
+title Prazo Certo
 echo ==========================================
-echo       Lancement de Lending Pro Freeware...
+echo       Iniciando o Prazo Certo...
 echo ==========================================
 echo.
 
-:: Vérifier si Python est installé
+:: Verificar se o Python está instalado
 python --version >nul 2>&1
 if errorlevel 1 (
-    echo [ERREUR] Python n'est pas installe ou n'est pas dans le PATH.
+    echo [ERRO] Python não está instalado ou não está no PATH.
     echo.
-    echo Veuillez installer Python depuis le Microsoft Store :
+    echo Instale o Python pela Microsoft Store:
     echo https://apps.microsoft.com/detail/9pjpw5ldxlz5
     echo.
-    echo Ou depuis le site officiel : https://www.python.org/downloads/
-    echo (IMPORTANT : Cochez "Add python.exe to PATH" lors de l'installation)
+    echo Ou pelo site oficial: https://www.python.org/downloads/
+    echo (IMPORTANTE: marque "Add python.exe to PATH" na instalação)
     echo.
     pause
     exit /b
 )
 
-:: Créer l'environnement virtuel s'il n'existe pas
+:: Criar o ambiente virtual se não existir
 if not exist "venv_win" (
-    echo [1/3] Creation de l'environnement temp (venv_win)...
+    echo [1/3] Criando o ambiente temporário (venv_win)...
     python -m venv venv_win
 )
 
-:: Activer l'environnement et installer les dépendances
-echo [2/3] Verification des dependances (patientez un instant)...
+:: Ativar o ambiente e instalar as dependências
+echo [2/3] Verificando as dependências (aguarde)...
 call venv_win\Scripts\activate.bat
 pip install -r requirements.txt --quiet
 
-:: Lancer l'application
-echo [3/3] Demarrage de l'application...
+:: Iniciar o aplicativo
+echo [3/3] Abrindo o aplicativo...
 python main.py
 
 pause

@@ -23,6 +23,10 @@ PASSOS (3 ações)
   → Um atalho "Prazo Certo" aparece na Área de trabalho.
     Dê dois cliques para abrir o app.
 
+  O instalador gera dist\Prazo Certo\Prazo Certo.exe nesta pasta.
+  Não mova nem apague a pasta extraída, senão o atalho deixa de
+  funcionar.
+
 O Prazo Certo é um app desktop offline para gestão de crediário,
 empréstimos e cobrança. Os dados ficam no seu computador.
 
