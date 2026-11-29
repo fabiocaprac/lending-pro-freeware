@@ -1,0 +1,11 @@
+# One shop. One host name. One reverse-proxy.
+# Caddy terminates TLS and sends HTTP to the instance.
+# The instance keeps one volume and one SQLite file set.
+#
+# Set PRAZO_CERTO_HOST to the shop subdomain, for example loja-a.example.com.
+# Do not add a second host name in this file.
+
+{$PRAZO_CERTO_HOST:localhost} {
+	encode gzip
+	reverse_proxy prazo-certo:34001
+}

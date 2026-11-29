@@ -50,7 +50,8 @@ Os dados locais ficam em `~/.local/share/PrazoCerto` (Linux), `~/Library/Applica
 ## Isolated instance
 
 One process, one volume, one SQLite.
-This app is not a multi-user HTTPS site.
+Caddy can terminate TLS for one shop subdomain.
+This app is not a multi-user site.
 See [docs/INSTANCE.md](docs/INSTANCE.md).
 
 ## Licença
