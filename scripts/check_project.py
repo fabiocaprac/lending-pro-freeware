@@ -21,6 +21,7 @@ PYTHON_FILES = [
     "loan_engine.py",
     "logger.py",
     "main.py",
+    "instance_server.py",
     "pdf_generator.py",
     "demo_entry.py",
     "build_macos_demo.py",

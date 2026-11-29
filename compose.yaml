@@ -1,0 +1,38 @@
+# One Compose project = one customer = one process, one volume, one SQLite.
+# This file does not create a public HTTPS site.
+#
+# Customer A:
+#   COMPOSE_PROJECT_NAME=prazocerto-loja-a PRAZO_CERTO_PORT=34001 docker compose up -d --build
+# Customer B:
+#   COMPOSE_PROJECT_NAME=prazocerto-loja-b PRAZO_CERTO_PORT=34002 docker compose up -d --build
+
+name: prazo-certo-instance
+
+services:
+  prazo-certo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PRAZO_CERTO_PORT:-34001}:34001"
+    volumes:
+      - data:/data
+    environment:
+      PH_LENDING_DATA_DIR: /data
+      PH_LENDING_BIND: 0.0.0.0
+      PH_LENDING_PORT: "34001"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:34001/healthz')",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  data:
