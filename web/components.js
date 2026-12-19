@@ -3,6 +3,14 @@
  * Modal, Toast, StarRating, DataTable, StatCard, MapOverlay
  */
 
+// Esc fecha o modal aberto (desktop); no celular o X continua valendo.
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        const container = document.getElementById('modal-container');
+        if (container && container.innerHTML.trim()) UI.closeModal();
+    }
+});
+
 const UI = {
     // ═══════════════════════════════════════════════════════════
     // MODAL
@@ -33,18 +41,18 @@ const UI = {
         container.innerHTML = '';
     },
 
-    // Keep for legacy calls but now a no-op — backdrop click no longer closes modal
+    // Mantido para chamadas antigas, hoje sem efeito — clicar fora não fecha mais o modal
     closeModalOutside(e) {
-        // Intentionally disabled: users must use the X button or Cancel
+        // Desativado de propósito: é preciso usar o X ou Cancelar
     },
 
     // ═══════════════════════════════════════════════════════════
-    // MAP OVERLAY (Leaflet + OpenStreetMap — overlay SEPARE du modal formulaire)
-    // S'ouvre PAR-DESSUS le formulaire sans l'effacer.
-    // L'epingle est draggable + reverse geocoding au release.
+    // MAPA SOBREPOSTO (Leaflet + OpenStreetMap — separado do modal do formulário)
+    // Abre POR CIMA do formulário sem apagá-lo.
+    // O marcador pode ser arrastado + geocodificação reversa ao soltar.
     // ═══════════════════════════════════════════════════════════
     showMapModal(address, lat, lon, inputId) {
-        // Supprimer tout overlay existant proprement
+        // Remove qualquer mapa sobreposto existente
         const existing = document.getElementById('map-overlay');
         if (existing) existing.remove();
 
@@ -53,10 +61,10 @@ const UI = {
         const displayLon = hasCoords ? lon : 123.8854;
         const coordText = hasCoords
             ? (parseFloat(lat).toFixed(5) + ', ' + parseFloat(lon).toFixed(5))
-            : 'Move the pin to refine the location';
+            : 'Mova o marcador para ajustar a localização';
 
         const confirmBtnHtml = inputId
-            ? '<button id="map-overlay-confirm" style="padding:6px 16px;border-radius:10px;border:none;cursor:pointer;background:#007AFF;color:#fff;font-size:13px;font-weight:600;">&#10003; Confirm</button>'
+            ? '<button id="map-overlay-confirm" style="padding:6px 16px;border-radius:10px;border:none;cursor:pointer;background:#007AFF;color:#fff;font-size:13px;font-weight:600;">&#10003; Confirmar</button>'
             : '';
 
         const overlay = document.createElement('div');
@@ -77,7 +85,7 @@ const UI = {
             '<p id="map-overlay-coords" style="font-size:11px;color:var(--text-tertiary,#888);font-family:monospace;">' + coordText + '</p>' +
             '<div style="display:flex;gap:8px;">' +
             confirmBtnHtml +
-            '<button id="map-overlay-close2" style="padding:6px 14px;border-radius:8px;border:none;cursor:pointer;background:rgba(255,255,255,0.1);color:var(--text-primary,#fff);font-size:13px;">Close</button>' +
+            '<button id="map-overlay-close2" style="padding:6px 14px;border-radius:8px;border:none;cursor:pointer;background:rgba(255,255,255,0.1);color:var(--text-primary,#fff);font-size:13px;">Fechar</button>' +
             '</div>' +
             '</div>' +
             '</div>';
@@ -87,7 +95,7 @@ const UI = {
         document.getElementById('map-overlay-close').onclick = function () { UI.closeMapOverlay(); };
         document.getElementById('map-overlay-close2').onclick = function () { UI.closeMapOverlay(); };
 
-        // Initialiser Leaflet
+        // Inicializa o Leaflet
         UI._initLeafletMapOverlay(displayLat, displayLon, address, inputId, hasCoords);
     },
 
@@ -97,7 +105,7 @@ const UI = {
     },
 
     _initLeafletMapOverlay(lat, lon, address, inputId, hasCoords) {
-        // Charger Leaflet CSS si necessaire
+        // Carrega o CSS do Leaflet se necessário
         if (!document.getElementById('leaflet-css')) {
             const css = document.createElement('link');
             css.id = 'leaflet-css';
@@ -119,7 +127,7 @@ const UI = {
                 maxZoom: 19
             }).addTo(map);
 
-            // Icone epingle personnalisee
+            // Ícone de marcador personalizado
             const pinIcon = L.divIcon({
                 className: '',
                 html: '<div style="width:32px;height:32px;background:var(--accent);border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid white;box-shadow:0 3px 8px rgba(0,0,0,0.24);cursor:grab;"></div>',
@@ -127,13 +135,13 @@ const UI = {
                 iconAnchor: [16, 32]
             });
 
-            // Marqueur DRAGGABLE
+            // Marcador ARRASTÁVEL
             const marker = L.marker([lat, lon], { icon: pinIcon, draggable: true })
                 .addTo(map)
-                .bindPopup('<strong>' + address + '</strong><br><span style="font-size:11px;color:#888">Deplacez l\'epingle pour preciser</span>')
+                .bindPopup('<strong>' + address + '</strong><br><span style="font-size:11px;color:#888">Mova o marcador para ajustar a localização</span>')
                 .openPopup();
 
-            // Mise a jour coords + reverse geocoding apres deplacement
+            // Atualiza as coordenadas + geocodificação reversa após arrastar
             marker.on('dragend', function (e) {
                 const newLat = e.target.getLatLng().lat;
                 const newLon = e.target.getLatLng().lng;
@@ -143,13 +151,13 @@ const UI = {
 
                 if (inputId && typeof ClientsPage !== 'undefined') {
                     if (!ClientsPage._addrCoords) ClientsPage._addrCoords = {};
-                    // Stocker immediatement les coords brutes
+                    // Guarda já as coordenadas brutas
                     ClientsPage._addrCoords[inputId] = { lat: newLat, lon: newLon, label: address };
 
-                    // Reverse geocoding pour obtenir le label de la nouvelle position
+                    // Geocodificação reversa para obter o nome da nova posição
                     fetch(
                         'https://nominatim.openstreetmap.org/reverse?lat=' + newLat + '&lon=' + newLon + '&format=json',
-                        { headers: { 'Accept-Language': 'en', 'User-Agent': 'Lending-Pro-Freeware/1.0' } }
+                        { headers: { 'Accept-Language': 'pt-BR', 'User-Agent': 'Prazo-Certo/1.0' } }
                     )
                         .then(function (r) { return r.json(); })
                         .then(function (data) {
@@ -164,28 +172,28 @@ const UI = {
                                 ? parts.join(', ')
                                 : ((data.display_name || '').split(',').slice(0, 3).join(',').trim());
 
-                            // Mettre a jour le stockage avec le label reverse-geocode
+                            // Atualiza o armazenamento com o nome obtido
                             ClientsPage._addrCoords[inputId] = { lat: newLat, lon: newLon, label: newLabel };
 
-                            // Mettre a jour le popup du marqueur
+                            // Atualiza o balão do marcador
                             marker.setPopupContent('<strong>' + newLabel + '</strong><br><span style="font-size:11px;color:#888">' + newLat.toFixed(5) + ', ' + newLon.toFixed(5) + '</span>');
                             marker.openPopup();
 
-                            // Mettre a jour le titre de l'overlay
+                            // Atualiza o título do mapa sobreposto
                             const titleEl = document.getElementById('map-overlay-title');
                             if (titleEl) titleEl.textContent = newLabel;
 
-                            // Mettre a jour le bouton Confirmer
+                            // Atualiza o botão Confirmar
                             UI._bindMapConfirmBtn(inputId, marker);
                         })
                         .catch(function () {
-                            // Echec reverse geocoding — garder coords sans label mis a jour
+                            // Falha na geocodificação reversa — mantém as coordenadas sem atualizar o nome
                             UI._bindMapConfirmBtn(inputId, marker);
                         });
                 }
             });
 
-            // Bouton Confirmer — utilise la derniere position du marqueur
+            // Botão Confirmar — usa a última posição do marcador
             UI._bindMapConfirmBtn(inputId, marker);
 
             setTimeout(function () { map.invalidateSize(); }, 150);
@@ -205,7 +213,7 @@ const UI = {
     _bindMapConfirmBtn(inputId, marker) {
         const confirmBtn = document.getElementById('map-overlay-confirm');
         if (!confirmBtn || !inputId) return;
-        // Retirer l'ancien listener en clonant le bouton
+        // Remove o ouvinte antigo clonando o botão
         const fresh = confirmBtn.cloneNode(true);
         confirmBtn.parentNode.replaceChild(fresh, confirmBtn);
         fresh.onclick = function () {
@@ -214,7 +222,7 @@ const UI = {
             const label = (stored && stored.label) ? stored.label : '';
             const inp = document.getElementById(inputId);
             if (inp && label) inp.value = label;
-            // S'assurer que les coords finales sont enregistrees
+            // Garante que as coordenadas finais fiquem registradas
             if (typeof ClientsPage !== 'undefined') {
                 if (!ClientsPage._addrCoords) ClientsPage._addrCoords = {};
                 ClientsPage._addrCoords[inputId] = {
@@ -223,7 +231,7 @@ const UI = {
                     label: label || (inp ? inp.value : '')
                 };
             }
-            // Fermer la carte ET le dropdown d'adresse qui pourrait etre encore ouvert
+            // Fecha o mapa E a lista de endereços que ainda possa estar aberta
             UI.closeMapOverlay();
             if (typeof ClientsPage !== 'undefined') ClientsPage._closeAllAddrDropdowns();
             if (typeof SoundEngine !== 'undefined') SoundEngine.click();
@@ -231,7 +239,7 @@ const UI = {
     },
 
     // ═══════════════════════════════════════════════════════════
-    // TOAST NOTIFICATIONS
+    // AVISOS (TOAST)
     // ═══════════════════════════════════════════════════════════
     toast(message, type = 'info') {
         const container = document.getElementById('toast-container');
@@ -251,7 +259,7 @@ const UI = {
     },
 
     // ═══════════════════════════════════════════════════════════
-    // STAR RATING
+    // AVALIAÇÃO EM ESTRELAS
     // ═══════════════════════════════════════════════════════════
     starRating(rating, editable = false, onChange = null, size = 'w-5 h-5') {
         let html = '<div class="flex items-center gap-0.5">';
@@ -270,7 +278,7 @@ const UI = {
     },
 
     // ═══════════════════════════════════════════════════════════
-    // STATUS BADGE
+    // SELO DE STATUS
     // ═══════════════════════════════════════════════════════════
     badge(status) {
         const map = {
@@ -285,7 +293,7 @@ const UI = {
     },
 
     // ═══════════════════════════════════════════════════════════
-    // STAT CARD
+    // CARTÃO DE INDICADOR
     // ═══════════════════════════════════════════════════════════
     statCard(icon, label, value, color = 'blue', extra = '') {
         const tones = ['blue', 'green', 'red', 'amber', 'purple', 'cyan'];
@@ -307,7 +315,7 @@ const UI = {
     },
 
     // ═══════════════════════════════════════════════════════════
-    // EMPTY STATE
+    // ESTADO VAZIO
     // ═══════════════════════════════════════════════════════════
     emptyState(icon, title, desc, action = '') {
         return `
@@ -323,7 +331,7 @@ const UI = {
     },
 
     // ═══════════════════════════════════════════════════════════
-    // LOADING SKELETON
+    // ESQUELETO DE CARREGAMENTO
     // ═══════════════════════════════════════════════════════════
     skeleton(lines = 3) {
         let html = '<div class="animate-pulse space-y-3 p-4">';
@@ -336,7 +344,7 @@ const UI = {
     },
 
     // ═══════════════════════════════════════════════════════════
-    // PAGINATION
+    // PAGINAÇÃO
     // ═══════════════════════════════════════════════════════════
     pagination(page, totalPages, onPageChange) {
         if (totalPages <= 1) return '';
@@ -362,7 +370,7 @@ const UI = {
     },
 
     // ═══════════════════════════════════════════════════════════
-    // CONFIRM DIALOG
+    // DIÁLOGO DE CONFIRMAÇÃO
     // ═══════════════════════════════════════════════════════════
     confirm(message, onConfirm) {
         UI._currentConfirmCall = onConfirm;
@@ -376,7 +384,7 @@ const UI = {
     },
 
     // ═══════════════════════════════════════════════════════════
-    // FORMAT HELPERS
+    // AUXILIARES DE FORMATAÇÃO
     // ═══════════════════════════════════════════════════════════
     formatCurrency(amount) {
         const value = amount == null || isNaN(amount) ? 0 : Number(amount);
@@ -390,6 +398,15 @@ const UI = {
         } catch (error) {
             return `${currency} ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         }
+    },
+
+    /** Percentual pt-BR: 6,90% (nunca 6.90%). */
+    formatPercent(value, digits = 2) {
+        const number = value == null || isNaN(value) ? 0 : Number(value);
+        return number.toLocaleString('pt-BR', {
+            minimumFractionDigits: digits,
+            maximumFractionDigits: digits
+        }) + '%';
     },
 
     currencyCode() {
@@ -428,9 +445,13 @@ const UI = {
         return date + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     },
 
+    /** Telefone brasileiro: (85) 99999-0000 / (85) 3232-1010.
+     *  Aceita DDI 55 e 0 de tronco; fora do padrão, devolve como cadastrado. */
     formatPhone(value) {
-        const digits = String(value || '').replace(/\D/g, '');
-        if (digits.length === 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+        let digits = String(value || '').replace(/\D/g, '');
+        if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2);
+        else if (digits.startsWith('0')) digits = digits.replace(/^0+/, '');
+        if (digits.length === 11 && digits[2] === '9') return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
         if (digits.length === 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
         return value || '—';
     },

@@ -1,6 +1,6 @@
 /**
- * Prazo Certo — Client Detail Page
- * Full client profile with photo, DTI, penalties, loans, documents, webcam, signature.
+ * Prazo Certo — detalhe do cliente
+ * Ficha completa do cliente: foto, comprometimento de renda, multas, contratos, documentos, câmera e assinatura.
  */
 const ClientDetailPage = {
     clientId: null,
@@ -9,6 +9,9 @@ const ClientDetailPage = {
         this.clientId = clientId;
         const content = document.getElementById('page-content');
         const client = await App.api('get_client', clientId);
+        const collectionHistory = client
+            ? await App.api('get_collection_history', clientId, 10)
+            : [];
 
         if (!client) {
             content.innerHTML = UI.emptyState('user-x', 'Cliente não encontrado', 'Este cliente não existe.');
@@ -23,8 +26,8 @@ const ClientDetailPage = {
         const monthlyFactor = { daily: 365 / 12, weekly: 52 / 12, biweekly: 26 / 12, monthly: 1 };
         const totalMonthlyPayment = activeLoans.reduce((s, l) => s + ((l.installment_amount || l.monthly_payment || 0) * (monthlyFactor[l.repayment_frequency || 'monthly'] || 1)), 0);
         const income = parseFloat(client.monthly_income || 0);
-        const dti = income > 0 ? ((totalMonthlyPayment / income) * 100).toFixed(1) : null;
-        const dtiHigh = dti && parseFloat(dti) > 40;
+        const dti = income > 0 ? ((totalMonthlyPayment / income) * 100) : null;
+        const dtiHigh = dti !== null && dti > 40;
         const age = client.date_of_birth ? Math.max(0, Math.floor((Date.now() - new Date(client.date_of_birth).getTime()) / 31557600000)) : null;
 
         const pendingPenalties = (client.penalties || []).filter(p => p.status === 'pending');
@@ -33,19 +36,25 @@ const ClientDetailPage = {
         content.innerHTML = `
             <div class="mb-4 flex items-center justify-between gap-3 flex-wrap">
                 <button onclick="App.navigate('clients')" class="btn btn-ghost btn-sm">
-                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Clients
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar aos clientes
                 </button>
-                <button onclick="ClientDetailPage.openPrintCenter()" class="btn btn-outline btn-sm border-blue-200 text-blue-600 dark:border-blue-900 dark:text-blue-400">
-                    <i data-lucide="printer" class="w-4 h-4"></i> Print Client Documents
-                </button>
+                <div class="flex gap-2 flex-wrap">
+                    <button onclick="WhatsAppCollection.open({clientId: '${client.id}'}, {onSent: () => ClientDetailPage.render('${client.id}')})"
+                            class="btn btn-success btn-sm">
+                        <i data-lucide="message-circle" class="w-4 h-4"></i> Cobrar no WhatsApp
+                    </button>
+                    <button onclick="ClientDetailPage.openPrintCenter()" class="btn btn-outline btn-sm border-blue-200 text-blue-600 dark:border-blue-900 dark:text-blue-400">
+                        <i data-lucide="printer" class="w-4 h-4"></i> Imprimir documentos do cliente
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                <!-- LEFT: Profile Card -->
+                <!-- Esquerda: ficha do cliente -->
                 <div class="xl:col-span-1 space-y-4">
-                    <!-- Profile Photo + Info -->
+                    <!-- Foto e informações -->
                     <div class="glass-card p-6 text-center">
-                        <!-- Photo -->
+                        <!-- Foto -->
                         <div class="relative inline-block mb-4">
                             <div id="profile-photo" class="w-28 h-28 rounded-lg overflow-hidden mx-auto border-4 border-white dark:border-slate-700 shadow-md bg-blue-50 dark:bg-slate-700 flex items-center justify-center">
                                 ${client.photo_base64 ?
@@ -67,10 +76,10 @@ const ClientDetailPage = {
                         <div class="mt-3 p-3 rounded-xl ${dtiHigh ? 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40' : 'bg-green-50 dark:bg-green-900/10'}">
                             <p class="text-xs font-medium ${dtiHigh ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}">
                                 <i data-lucide="${dtiHigh ? 'alert-triangle' : 'check-circle'}" class="w-3 h-3 inline mr-1"></i>
-                                Debt-to-Income: <strong>${dti}%</strong>
-                                ${dtiHigh ? ' — HIGH RISK' : ' — Acceptable'}
+                                Comprometimento da renda: <strong>${UI.formatPercent(dti, 1)}</strong>
+                                ${dtiHigh ? ' — RISCO ALTO' : ' — Aceitável'}
                             </p>
-                            <p class="text-[10px] text-gray-400 dark:text-slate-500 mt-0.5">Monthly payments: ${UI.formatCurrency(totalMonthlyPayment)} / income: ${UI.formatCurrency(income)}</p>
+                            <p class="text-[10px] text-gray-400 dark:text-slate-500 mt-0.5">Parcelas mensais: ${UI.formatCurrency(totalMonthlyPayment)} / renda: ${UI.formatCurrency(income)}</p>
                         </div>
                         ` : ''}
 
@@ -87,25 +96,25 @@ const ClientDetailPage = {
                     <!-- Contact Info -->
                     <div class="glass-card p-5">
                         <h4 class="font-bold text-gray-800 dark:text-white mb-3 flex items-center gap-2">
-                            <i data-lucide="contact" class="w-4 h-4 text-blue-500"></i> Contact & Income
+                            <i data-lucide="contact" class="w-4 h-4 text-blue-500"></i> Contato e renda
                         </h4>
                         <div class="space-y-2 text-sm">
                             <div class="flex justify-between items-center">
-                                <span class="text-gray-500 dark:text-slate-300">Phone</span>
+                                <span class="text-gray-500 dark:text-slate-300">Telefone</span>
                                 <div class="flex items-center gap-1.5">
                                     <span class="font-bold text-gray-800 dark:text-gray-100">${client.contact || '—'}</span>
                                     ${client.contact && client.contact.trim().length > 3 ? `
                                     <button onclick="ClientDetailPage.testPhoneNumber('${(client.contact || '').replace(/'/g, "\\'")}')"
                                             class="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-500 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-600 transition-all duration-150 flex-shrink-0"
-                                            title="Send a test SMS to this number">
+                                            title="Testar o número (legado SMS)">
                                         <i data-lucide="send" class="w-3 h-3"></i>
-                                        <span class="text-[10px] font-semibold">Test</span>
+                                        <span class="text-[10px] font-semibold">Testar</span>
                                     </button>` : ''}
                                 </div>
                             </div>
-                            ${client.email ? `<div class="flex justify-between items-center"><span class="text-gray-500 dark:text-slate-300">Email</span><a href="mailto:${client.email}" class="font-medium text-blue-600 dark:text-blue-400 hover:underline text-xs truncate max-w-[160px]">${client.email}</a></div>` : ''}
+                            ${client.email ? `<div class="flex justify-between items-center"><span class="text-gray-500 dark:text-slate-300">E-mail</span><a href="mailto:${client.email}" class="font-medium text-blue-600 dark:text-blue-400 hover:underline text-xs truncate max-w-[160px]">${client.email}</a></div>` : ''}
                             <div class="flex items-start justify-between gap-2">
-                                <span class="text-gray-500 dark:text-slate-300 flex-shrink-0">Address</span>
+                                <span class="text-gray-500 dark:text-slate-300 flex-shrink-0">Endereço</span>
                                 <div class="flex items-center gap-1 justify-end">
                                     <span class="font-medium text-right text-xs text-gray-700 dark:text-gray-200">${client.address || '—'}</span>
                                     ${client.address ? `
@@ -115,7 +124,7 @@ const ClientDetailPage = {
                                     </button>` : ''}
                                 </div>
                             </div>
-                            ${client.address_detail ? `<div class="flex justify-between"><span class="text-gray-500 dark:text-slate-300">Details</span><span class="font-medium text-right text-xs text-gray-500 dark:text-gray-400 italic max-w-[160px]">${client.address_detail}</span></div>` : ''}
+                            ${client.address_detail ? `<div class="flex justify-between"><span class="text-gray-500 dark:text-slate-300">Complemento</span><span class="font-medium text-right text-xs text-gray-500 dark:text-gray-400 italic max-w-[160px]">${client.address_detail}</span></div>` : ''}
                             <div class="flex justify-between">
                                 <span class="text-gray-500 dark:text-slate-300">Renda mensal</span>
                                 <span class="font-bold ${income === 0 ? 'text-gray-400 dark:text-slate-500' : 'text-gray-800 dark:text-gray-100'}">${income > 0 ? UI.formatCurrency(income) : 'Não informado'}</span>
@@ -125,18 +134,48 @@ const ClientDetailPage = {
                             ${client.date_of_birth ? `<div class="flex justify-between"><span class="text-gray-500 dark:text-slate-300">Data de nascimento</span><span class="font-medium">${UI.formatDate(client.date_of_birth)}${age !== null ? ` (${age})` : ''}</span></div>` : ''}
                             ${client.employer ? `<div class="flex justify-between"><span class="text-gray-500 dark:text-slate-300">Empregador</span><span class="font-medium text-right">${client.employer}</span></div>` : ''}
                             ${client.occupation ? `<div class="flex justify-between"><span class="text-gray-500 dark:text-slate-300">Ocupação</span><span class="font-medium text-right">${client.occupation}</span></div>` : ''}
-                            ${client.gender ? `<div class="flex justify-between"><span class="text-gray-500 dark:text-slate-300">Gênero</span><span class="font-medium capitalize">${client.gender.replaceAll('_', ' ')}</span></div>` : ''}
+                            ${client.gender ? `<div class="flex justify-between"><span class="text-gray-500 dark:text-slate-300">Gênero</span><span class="font-medium capitalize">${({female:'Feminino',male:'Masculino',non_binary:'Não binário',prefer_not_to_say:'Prefiro não dizer'})[client.gender] || client.gender}</span></div>` : ''}
                         </div>
                         <button onclick="ClientDetailPage.editClient()" class="btn btn-outline btn-sm w-full mt-3">
                             <i data-lucide="edit-3" class="w-3 h-3"></i> Editar ficha
                         </button>
                     </div>
 
-                    <!-- Notes -->
+                    <!-- Cobranças no WhatsApp: consentimento e histórico -->
+                    <div class="glass-card p-5">
+                        <h4 class="font-bold text-gray-800 dark:text-white mb-3 flex items-center gap-2">
+                            <i data-lucide="message-circle" class="w-4 h-4 text-green-500"></i> Cobranças no WhatsApp
+                        </h4>
+                        <div class="flex items-center justify-between gap-3 mb-3">
+                            <p class="text-sm text-gray-600 dark:text-slate-300">
+                                ${Number(client.whatsapp_opt_in ?? 1) ? 'Cliente aceita cobranças por WhatsApp.' : 'Cliente pediu para não receber cobranças por WhatsApp.'}
+                            </p>
+                            <button onclick="ClientDetailPage.toggleWhatsAppOpt(${Number(client.whatsapp_opt_in ?? 1) ? 'false' : 'true'})"
+                                    class="btn btn-outline btn-sm flex-shrink-0">
+                                ${Number(client.whatsapp_opt_in ?? 1) ? 'Registrar opt-out' : 'Reativar cobranças'}
+                            </button>
+                        </div>
+                        ${(collectionHistory || []).length === 0 ? `
+                            <p class="text-sm text-gray-400 dark:text-slate-500">Nenhuma cobrança registrada ainda.</p>
+                        ` : `
+                            <div class="space-y-2">
+                                ${(collectionHistory || []).map(item => `
+                                    <div class="p-2.5 rounded-lg bg-gray-50/70 dark:bg-slate-800/50">
+                                        <p class="text-xs font-semibold text-gray-700 dark:text-gray-200">
+                                            ${item.situation_label} · ${UI.formatDateTime(item.sent_at)}
+                                        </p>
+                                        <p class="text-xs text-gray-400 dark:text-slate-500 truncate">${item.message_text}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `}
+                    </div>
+
+                    <!-- Observações -->
                     ${client.notes ? `
                     <div class="glass-card p-5">
                         <h4 class="font-bold text-gray-800 dark:text-white mb-2 flex items-center gap-2">
-                            <i data-lucide="file-text" class="w-4 h-4 text-purple-500"></i> Notes
+                            <i data-lucide="file-text" class="w-4 h-4 text-purple-500"></i> Observações
                         </h4>
                         <p class="text-sm font-medium text-gray-700 dark:text-gray-200 whitespace-pre-wrap">${client.notes}</p>
                     </div>` : ''}
@@ -156,7 +195,7 @@ const ClientDetailPage = {
                             </span>
                         ` : ''}
                         ${client.referrals?.length > 0 ? `
-                            <p class="text-xs text-gray-400 dark:text-slate-500 mb-1">Referred ${client.referrals.length} client(s):</p>
+                            <p class="text-xs text-gray-400 dark:text-slate-500 mb-1">Indicou ${client.referrals.length} cliente(s):</p>
                             ${client.referrals.map(r => `
                                 <span class="text-sm font-medium text-gray-700 dark:text-gray-200 block">
                                     <i data-lucide="user" class="w-3 h-3 inline mr-1 text-amber-400"></i>
@@ -201,29 +240,29 @@ const ClientDetailPage = {
 
                 </div>
 
-                <!-- RIGHT: Loans + Penalties + Documents -->
+                <!-- Direita: contratos, multas e documentos -->
                 <div class="xl:col-span-2 space-y-5">
-                    <!-- Loans -->
+                    <!-- Contratos -->
                     <div class="glass-card p-5">
                         <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
                             <h4 class="font-bold text-gray-800 dark:text-white flex items-center gap-2">
-                                <i data-lucide="banknote" class="w-5 h-5 text-green-500"></i> Loans (${(client.loans || []).length})
+                                <i data-lucide="banknote" class="w-5 h-5 text-green-500"></i> Contratos (${(client.loans || []).length})
                             </h4>
                             <div class="flex gap-2 flex-wrap">
                                 ${activeLoans.length > 0 ? `
                                     <button onclick="ClientDetailPage.showExtendLoanForm(${activeLoans[0].id})" class="btn btn-outline btn-sm">
-                                        <i data-lucide="plus-circle" class="w-3 h-3"></i> Extend Loan
+                                        <i data-lucide="plus-circle" class="w-3 h-3"></i> Prorrogar prazo
                                     </button>
                                     <button onclick="ClientDetailPage.showRefinanceForm('${client.id}', ${activeLoans[0].id})" class="btn btn-outline btn-sm">
-                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refinance
+                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refinanciar
                                     </button>
                                 ` : `
-                                    <button onclick="UI.toast('This client has no active loan.', 'warning')" class="btn btn-outline btn-sm opacity-50 cursor-not-allowed" style="pointer-events: auto;">
-                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refinance
+                                    <button onclick="UI.toast('Este cliente não tem contrato ativo.', 'warning')" class="btn btn-outline btn-sm opacity-50 cursor-not-allowed" style="pointer-events: auto;">
+                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refinanciar
                                     </button>
                                 `}
                                 <button onclick="LoansPage.showCreateForm('${client.id}')" class="btn btn-success btn-sm">
-                                    <i data-lucide="plus" class="w-3 h-3"></i> New Loan
+                                    <i data-lucide="plus" class="w-3 h-3"></i> Novo contrato
                                 </button>
                             </div>
                         </div>
@@ -244,7 +283,7 @@ const ClientDetailPage = {
                                             ${l.status === 'active' ? `
                                             <button onclick="event.stopPropagation(); ClientDetailPage.showQuickPaymentForm(${l.id}, ${l.installment_amount || l.monthly_payment || 0}, ${Math.max(0, totalDue - paid)})"
                                                 class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-green-500 hover:bg-green-600 active:scale-95 text-white text-xs font-bold transition-all flex-shrink-0 shadow-sm"
-                                                title="Record a payment for this loan">
+                                                title="Registrar pagamento deste contrato">
                                                 <i data-lucide="plus" class="w-3 h-3"></i> Pay
                                             </button>` : ''}
                                         </div>
@@ -253,7 +292,7 @@ const ClientDetailPage = {
                                         </div>
                                         <div class="flex justify-between text-xs text-gray-400 dark:text-slate-500 cursor-pointer" onclick="App.navigate('loan_detail', {id:${l.id}})">
                                             <span>${UI.formatCurrency(paid)} paid</span>
-                                            <span>${UI.formatCurrency(l.installment_amount || l.monthly_payment)} / ${(l.repayment_frequency || 'monthly').replace('biweekly', '2 weeks')} • ${l.term_months}mo</span>
+                                            <span>${UI.formatCurrency(l.installment_amount || l.monthly_payment)} / ${{monthly:'mês',biweekly:'quinzena',weekly:'semana',daily:'dia'}[l.repayment_frequency || 'monthly'] || ''} • ${l.term_months} meses</span>
                                         </div>
                                         ${l.rollover_amount > 0 ? `<p class="text-xs text-purple-500 dark:text-purple-400 mt-1">↩ Includes ${UI.formatCurrency(l.rollover_amount)} rollover from Loan #${l.original_loan_id}</p>` : ''}
                                     </div>`;
@@ -271,11 +310,11 @@ const ClientDetailPage = {
                             </h4>
                             ${activeLoans.length > 0 ? `
                                 <button onclick="ClientDetailPage.addPenalty('${client.id}')" class="btn btn-ghost btn-sm text-orange-500">
-                                    <i data-lucide="plus" class="w-3 h-3"></i> Add Penalty
+                                    <i data-lucide="plus" class="w-3 h-3"></i> Adicionar multa
                                 </button>
                             ` : ''}
                         </div>
-                        ${(client.penalties || []).length === 0 ? `<p class="text-sm text-gray-400 dark:text-slate-500 py-2">No penalties recorded.</p>` : `
+                        ${(client.penalties || []).length === 0 ? `<p class="text-sm text-gray-400 dark:text-slate-500 py-2">Nenhuma multa registrada.</p>` : `
                             <div class="space-y-2 max-h-56 overflow-y-auto">
                                 ${client.penalties.map(p => `
                                     <div class="flex items-center justify-between p-3 rounded-xl ${p.status === 'pending' ? 'bg-orange-50 dark:bg-orange-900/10 border border-orange-200/50 dark:border-orange-800/30' : 'bg-gray-50 dark:bg-slate-800/30'}">
@@ -289,8 +328,8 @@ const ClientDetailPage = {
                                         </div>
                                         ${p.status === 'pending' ? `
                                             <div class="flex gap-1 flex-shrink-0">
-                                                <button onclick="ClientDetailPage.updatePenalty(${p.id}, 'paid')" class="btn btn-success btn-sm">Paid</button>
-                                                <button onclick="ClientDetailPage.updatePenalty(${p.id}, 'waived')" class="btn btn-ghost btn-sm">Waive</button>
+                                                <button onclick="ClientDetailPage.updatePenalty(${p.id}, 'paid')" class="btn btn-success btn-sm">Pago</button>
+                                                <button onclick="ClientDetailPage.updatePenalty(${p.id}, 'waived')" class="btn btn-ghost btn-sm">Perdoar</button>
                                             </div>
                                         ` : ''}
                                     </div>
@@ -320,10 +359,10 @@ const ClientDetailPage = {
                                 ${client.documents.map(d => `
                                     <div class="relative group cursor-pointer p-2 rounded-lg bg-gray-50 hover:bg-gray-100 dark:bg-slate-800/40 dark:hover:bg-slate-700/60 transition text-xs text-center border border-transparent hover:border-blue-200 dark:hover:border-blue-800/50">
                                         <div class="absolute -top-2 -right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition z-10">
-                                            <button onclick="event.stopPropagation(); ClientDetailPage.renameDocument(${d.id}, '${(d.description || d.file_type).replace(/'/g, "\\'")}')" class="p-1.5 bg-blue-500 text-white rounded-full shadow-sm hover:bg-blue-600" title="Rename document">
+                                            <button onclick="event.stopPropagation(); ClientDetailPage.renameDocument(${d.id}, '${(d.description || d.file_type).replace(/'/g, "\\'")}')" class="p-1.5 bg-blue-500 text-white rounded-full shadow-sm hover:bg-blue-600" title="Renomear documento">
                                                 <i data-lucide="pencil" class="w-3 h-3"></i>
                                             </button>
-                                            <button onclick="event.stopPropagation(); ClientDetailPage.deleteDocument(${d.id})" class="p-1.5 bg-red-500 text-white rounded-full shadow-sm hover:bg-red-600 focus:opacity-100" title="Delete document">
+                                            <button onclick="event.stopPropagation(); ClientDetailPage.deleteDocument(${d.id})" class="p-1.5 bg-red-500 text-white rounded-full shadow-sm hover:bg-red-600 focus:opacity-100" title="Excluir documento">
                                                 <i data-lucide="trash-2" class="w-3 h-3"></i>
                                             </button>
                                         </div>
@@ -345,8 +384,8 @@ const ClientDetailPage = {
                         </h4>
                         <canvas id="sig-canvas" class="signature-canvas w-full" height="120" style="touch-action: none;"></canvas>
                         <div class="flex gap-2 mt-2">
-                            <button onclick="ClientDetailPage.clearSig()" class="btn btn-ghost btn-sm">Clear</button>
-                            <button onclick="ClientDetailPage.saveSig()" class="btn btn-primary btn-sm">Save Signature</button>
+                            <button onclick="ClientDetailPage.clearSig()" class="btn btn-ghost btn-sm">Limpar</button>
+                            <button onclick="ClientDetailPage.saveSig()" class="btn btn-primary btn-sm">Salvar assinatura</button>
                         </div>
                     </div>
                 </div>
@@ -386,27 +425,27 @@ const ClientDetailPage = {
         if (!canvas) return;
         const data = canvas.toDataURL('image/png');
         await App.api('save_signature', this.clientId, data);
-        UI.toast('Signature saved!', 'success');
+        UI.toast('Assinatura salva!', 'success');
     },
 
     async takePhoto() {
-        UI.toast('Opening camera…', 'info');
-        const result = await App.api('capture_photo_native', this.clientId, 'photo', 'Profile Photo (SPACE = Capture, ESC = Cancel)');
+        UI.toast('Abrindo a câmera…', 'info');
+        const result = await App.api('capture_photo_native', this.clientId, 'photo', 'Foto do cliente (ESPAÇO = capturar, ESC = cancelar)');
         if (result && result.success) {
-            UI.toast(result.message || 'Profile photo updated!', 'success');
+            UI.toast(result.message || 'Foto do cliente atualizada!', 'success');
             this.render(this.clientId);
-        } else if (result && result.error && result.error !== 'Capture cancelled by user.') {
+        } else if (result && result.error && result.error !== 'Captura cancelada.') {
             UI.toast('Error: ' + result.error, 'error');
         }
     },
 
     async captureIdPhoto() {
-        UI.toast('Opening camera…', 'info');
+        UI.toast('Abrindo a câmera…', 'info');
         const result = await App.api('capture_photo_native', this.clientId, 'id', 'ID Photo (SPACE = Capture, ESC = Cancel)');
         if (result && result.success) {
             UI.toast(result.message || 'ID photo saved!', 'success');
             this.render(this.clientId);
-        } else if (result && result.error && result.error !== 'Capture cancelled by user.') {
+        } else if (result && result.error && result.error !== 'Captura cancelada.') {
             UI.toast('Error: ' + result.error, 'error');
         }
     },
@@ -432,31 +471,41 @@ const ClientDetailPage = {
         if (newName && newName.trim() !== "" && newName !== oldName) {
             App.api('rename_document', docId, newName.trim()).then(res => {
                 if (res.success) {
-                    UI.toast('Document renamed successfully', 'success');
+                    UI.toast('Documento renomeado.', 'success');
                     this.render(this.clientId);
                 } else {
-                    UI.toast('Failed to rename document: ' + res.error, 'error');
+                    UI.toast(res.error || 'Não foi possível renomear o documento.', 'error');
                 }
             });
         }
     },
 
     deleteDocument(docId) {
-        UI.confirm('Are you sure you want to delete this document permanently?', async () => {
-            UI.toast('Deleting document...', 'info');
+        UI.confirm('Tem certeza de que quer excluir este documento para sempre?', async () => {
+            UI.toast('Excluindo documento…', 'info');
             const result = await App.api('delete_document', docId);
             if (result.success) {
-                UI.toast('Document deleted', 'success');
+                UI.toast('Documento excluído.', 'success');
                 this.render(this.clientId);
             } else {
-                UI.toast('Failed to delete: ' + result.error, 'error');
+                UI.toast(result.error || 'Não foi possível excluir.', 'error');
             }
         });
     },
 
 
+    async toggleWhatsAppOpt(optIn) {
+        const result = await App.api('set_client_whatsapp_opt', this.clientId, optIn);
+        if (!result || result.success === false) {
+            UI.toast(result?.error || 'Não foi possível atualizar o consentimento.', 'error');
+            return;
+        }
+        UI.toast(optIn ? 'Cobranças por WhatsApp reativadas.' : 'Opt-out registrado: cobranças por WhatsApp bloqueadas.', 'success');
+        this.render(this.clientId);
+    },
+
     editClient() {
-        UI.showModal('Edit Client', `
+        UI.showModal('Editar cliente', `
             <form onsubmit="ClientDetailPage.saveEdit(event)" class="space-y-4">
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -482,7 +531,7 @@ const ClientDetailPage = {
                     <div><label class="text-sm font-medium mb-1 block">Gênero</label><select name="gender" id="edit-gender" class="input select"><option value="">Não informado</option><option value="female">Feminino</option><option value="male">Masculino</option><option value="non_binary">Não binário</option><option value="prefer_not_to_say">Prefiro não dizer</option></select></div>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Address</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Endereço</label>
                     <div class="flex gap-2">
                         <div class="relative flex-1">
                             <input name="address" id="cdetail-address-input" class="input w-full" placeholder="Digite para buscar o endereço…"
@@ -501,7 +550,7 @@ const ClientDetailPage = {
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Phone</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Telefone</label>
                         <input name="contact" type="tel" class="input" placeholder="(11) 98765-4321" id="edit-contact">
                     </div>
                     <div>
@@ -510,11 +559,11 @@ const ClientDetailPage = {
                     </div>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Email</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">E-mail</label>
                     <input name="email" type="email" class="input" placeholder="juan@example.com" id="edit-email">
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Notes</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Observações</label>
                     <textarea name="notes" class="input" rows="3" id="edit-notes"></textarea>
                 </div>
 
@@ -526,21 +575,21 @@ const ClientDetailPage = {
                         </label>
                         <button type="button" onclick="ClientDetailPage._addSocialRow()"
                             class="flex items-center gap-1 text-xs font-semibold text-blue-500 hover:text-blue-600 transition">
-                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Adicionar
                         </button>
                     </div>
                     <div id="social-media-rows" class="space-y-2">
-                        <!-- rows injected by JS -->
+                        <!-- linhas inseridas pelo JavaScript -->
                     </div>
-                    <p class="text-[10px] text-gray-400 dark:text-slate-500 mt-1.5">Enter the username, not the full URL.</p>
+                    <p class="text-[10px] text-gray-400 dark:text-slate-500 mt-1.5">Informe só o nome de usuário, não o endereço completo.</p>
                 </div>
                 <div class="flex gap-3 justify-end pt-2">
                     <button type="button" onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
-                    <button type="submit" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Save Changes</button>
+                    <button type="submit" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Salvar alterações</button>
                 </div>
             </form>
         `, { width: 'max-w-2xl' });
-        // Pre-fill form with current data
+        // Preenche o formulário com os dados atuais
         App.api('get_client', this.clientId).then(c => {
             document.getElementById('edit-first-name').value = c.first_name || '';
             document.getElementById('edit-last-name').value = c.last_name || '';
@@ -611,31 +660,31 @@ const ClientDetailPage = {
                 <div class="p-3 rounded-xl bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800/30">
                     <p class="text-xs text-green-700 dark:text-green-400 flex items-center gap-1.5">
                         <i data-lucide="info" class="w-3.5 h-3.5"></i>
-                        Recording payment for Loan #${loanId}.
-                        ${monthlyPayment > 0 ? `Monthly installment: <strong>${UI.formatCurrency(monthlyPayment)}</strong>` : ''}
+                        Registrando pagamento do contrato nº ${loanId}.
+                        ${monthlyPayment > 0 ? `Parcela mensal: <strong>${UI.formatCurrency(monthlyPayment)}</strong>` : ''}
                     </p>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Amount (${UI.currencyCode()}) *</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Valor (${UI.currencyCode()}) *</label>
                     <input name="amount" type="number" class="input" required min="0.01" max="${outstanding}" step="0.01"
-                           value="${suggestedAmount}" placeholder="Enter amount">
-                    <p class="text-xs mt-1" style="color:var(--text-tertiary)">Outstanding balance: ${UI.formatCurrency(outstanding)}</p>
+                           value="${suggestedAmount}" placeholder="Informe o valor">
+                    <p class="text-xs mt-1" style="color:var(--text-tertiary)">Saldo em aberto: ${UI.formatCurrency(outstanding)}</p>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Payment Date *</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Data do pagamento *</label>
                         <input name="payment_date" type="date" class="input" required value="${today}">
                     </div>
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Method *</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Forma de pagamento *</label>
                         <select name="method" class="input select" required>
                             ${UI.paymentMethodOptions('cash')}
                         </select>
                     </div>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Notes</label>
-                    <input name="notes" class="input" placeholder="Optional notes">
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Observações</label>
+                    <input name="notes" class="input" placeholder="Observações (opcional)">
                 </div>
                 <div class="flex gap-3 justify-end pt-2">
                     <button type="button" onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
@@ -659,33 +708,33 @@ const ClientDetailPage = {
             form.notes.value
         );
         if (result && result.success === false) {
-            UI.toast(result.error || 'Could not record payment.', 'error');
+            UI.toast(result.error || 'Não foi possível registrar o pagamento.', 'error');
             return;
         }
         UI.closeModal();
-        UI.toast('Payment recorded!', 'success');
+        UI.toast('Pagamento registrado!', 'success');
         this.render(this.clientId);
     },
 
     showExtendLoanForm(loanId) {
-        UI.showModal('Extend Loan Term', `
+        UI.showModal('Prorrogar prazo do contrato', `
             <div class="space-y-4">
                 <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/30">
                     <p class="text-sm text-blue-700 dark:text-blue-400">
                         <i data-lucide="info" class="w-4 h-4 inline mr-1"></i>
-                        The remaining balance will be spread over more installments. The contractual total and interest will not increase.
+                        O saldo restante será espalhado em mais parcelas. O total contratado e os juros não aumentam.
                     </p>
                 </div>
                 <form onsubmit="ClientDetailPage.submitExtendLoan(event, ${loanId})" class="space-y-4">
                     <div>
                         <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Additional Months *</label>
                         <input name="additional_months" type="number" class="input" required min="1" max="60" value="3" placeholder="3">
-                        <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">How many months to add to the loan term</p>
+                        <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">Quantos meses adicionar ao prazo</p>
                     </div>
                     <div class="flex gap-3 justify-end pt-2">
                         <button type="button" onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
                         <button type="submit" class="btn btn-primary">
-                            <i data-lucide="plus-circle" class="w-4 h-4"></i> Extend Loan
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i> Prorrogar prazo
                         </button>
                     </div>
                 </form>
@@ -698,14 +747,14 @@ const ClientDetailPage = {
         e.preventDefault();
         const form = e.target;
         const additionalMonths = parseInt(form.additional_months.value);
-        UI.toast('Extending loan...', 'info');
+        UI.toast('Prorrogando o prazo…', 'info');
         const result = await App.api('extend_loan', loanId, additionalMonths);
         if (result && result.success) {
             UI.closeModal();
-            UI.toast(`Term extended to ${result.new_term} months. New installment: ${UI.formatCurrency(result.new_monthly_payment)}.`, 'success');
+            UI.toast(`Prazo prorrogado para ${result.new_term} meses. Nova parcela: ${UI.formatCurrency(result.new_monthly_payment)}.`, 'success');
             this.render(this.clientId);
         } else {
-            UI.toast('Error: ' + (result?.error || 'Unknown error'), 'error');
+            UI.toast(result?.error || 'Não foi possível prorrogar o prazo.', 'error');
         }
     },
 
@@ -713,40 +762,40 @@ const ClientDetailPage = {
         const loans = [];
         App.api('get_client_loans', clientId).then(clientLoans => {
             const activeOnes = clientLoans.filter(l => l.status === 'active');
-            UI.showModal('Add Penalty', `
+            UI.showModal('Adicionar multa', `
                 <form onsubmit="ClientDetailPage.submitPenalty(event, '${clientId}')" class="space-y-4">
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Loan *</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Contrato *</label>
                         <select name="loan_id" class="input select" required>
-                            ${activeOnes.map(l => `<option value="${l.id}">Loan #${l.id} — ${UI.formatCurrency(l.principal)}</option>`).join('')}
+                            ${activeOnes.map(l => `<option value="${l.id}">Contrato nº ${l.id} — ${UI.formatCurrency(l.principal)}</option>`).join('')}
                         </select>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Amount (${UI.currencyCode()}) *</label>
+                            <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Valor (${UI.currencyCode()}) *</label>
                             <input name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" class="input" required placeholder="500.00">
                         </div>
                         <div>
-                            <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Date *</label>
+                            <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Data *</label>
                             <input name="penalty_date" type="date" class="input" value="${new Date().toISOString().split('T')[0]}" required>
                         </div>
                     </div>
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Reason *</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Motivo *</label>
                         <select name="reason" class="input select" required>
-                            <option value="late_payment">Late Payment</option>
-                            <option value="missed_payment">Missed Payment</option>
-                            <option value="early_termination">Early Termination</option>
-                            <option value="other">Other</option>
+                            <option value="late_payment">Atraso de pagamento</option>
+                            <option value="missed_payment">Parcela não paga</option>
+                            <option value="early_termination">Encerramento antecipado</option>
+                            <option value="other">Outro</option>
                         </select>
                     </div>
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Notes</label>
-                        <input name="notes" class="input" placeholder="Optional details">
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Observações</label>
+                        <input name="notes" class="input" placeholder="Detalhes (opcional)">
                     </div>
                     <div class="flex gap-3 justify-end pt-2">
                         <button type="button" onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
-                        <button type="submit" class="btn btn-danger"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Add Penalty</button>
+                        <button type="submit" class="btn btn-danger"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Adicionar multa</button>
                     </div>
                 </form>
             `, { width: 'max-w-md' });
@@ -765,24 +814,24 @@ const ClientDetailPage = {
             form.penalty_date.value
         );
         if (result && typeof result === 'object' && result.success === false) {
-            UI.toast(result.error || 'Unable to add the penalty.', 'error');
+            UI.toast(result.error || 'Não foi possível adicionar a multa.', 'error');
             return;
         }
         UI.closeModal();
-        UI.toast('Penalty added!', 'warning');
+        UI.toast('Multa adicionada!', 'warning');
         this.render(this.clientId);
     },
 
     async updatePenalty(penaltyId, status) {
         await App.api('update_penalty_status', penaltyId, status);
-        UI.toast(status === 'paid' ? 'Penalty marked as paid' : 'Penalty waived', 'success');
+        UI.toast(status === 'paid' ? 'Multa marcada como paga' : 'Multa perdoada', 'success');
         this.render(this.clientId);
     },
 
     // ─── Test Telefone ────────────────────────────────────────
     testPhoneNumber(phone) {
         if (!phone || phone.trim().length < 4) {
-            UI.toast('No valid phone number for this client.', 'warning');
+            UI.toast('Este cliente não tem telefone válido.', 'warning');
             return;
         }
 
@@ -790,19 +839,19 @@ const ClientDetailPage = {
         const cleaned = phone.replace(/\s/g, '').replace(/-/g, '');
         const validPattern = /^\+[1-9]\d{7,14}$/;
         if (!validPattern.test(cleaned)) {
-            UI.toast('Use an international number such as +41791234567.', 'warning');
+            UI.toast('Use o telefone com DDI, por exemplo +5511999999999.', 'warning');
             return;
         }
 
-        // Confirmation avant envoi
-        UI.showModal('Test Telefone', `
+        // Confirmação antes do envio
+        UI.showModal('Testar telefone', `
             <div class="space-y-4">
                 <div class="flex items-center gap-3 p-3 rounded-xl" style="background: var(--surface-2);">
                     <div class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center flex-shrink-0">
                         <i data-lucide="smartphone" class="w-5 h-5 text-blue-500"></i>
                     </div>
                     <div>
-                        <p class="text-sm font-semibold" style="color:var(--text-primary)">Target Number</p>
+                        <p class="text-sm font-semibold" style="color:var(--text-primary)">Número de destino</p>
                         <p class="text-base font-mono font-bold" style="color:var(--accent)">${phone}</p>
                     </div>
                 </div>
@@ -816,10 +865,10 @@ const ClientDetailPage = {
                 </div>
 
                 <div>
-                    <label class="text-xs font-semibold uppercase tracking-wider mb-1.5 block" style="color:var(--text-tertiary)">Message de test</label>
+                    <label class="text-xs font-semibold uppercase tracking-wider mb-1.5 block" style="color:var(--text-tertiary)">Mensagem de teste</label>
                     <textarea id="test-sms-message" rows="3"
                         class="input w-full font-mono text-sm resize-none"
-                        placeholder="Test message">${App.appName} test: this number is configured to receive notifications.</textarea>
+                        placeholder="Mensagem de teste">${App.appName} teste: este número está configurado para receber avisos.</textarea>
                 </div>
 
                 <div class="flex gap-3 justify-end pt-2" style="border-top: 0.5px solid var(--surface-2);">
@@ -838,11 +887,11 @@ const ClientDetailPage = {
     async _doSendTestSms(phone) {
         const message = document.getElementById('test-sms-message')?.value?.trim();
         if (!message) {
-            UI.toast('Please enter a test message.', 'warning');
+            UI.toast('Escreva a mensagem de teste.', 'warning');
             return;
         }
         UI.closeModal();
-        UI.toast('Envoi du SMS de test…', 'info');
+        UI.toast('Enviando SMS de teste…', 'info');
         const result = await App.api('send_sms_via_phone', phone, message);
         if (result && result.success) {
             if (result.method === 'phone_fallback') {
@@ -851,7 +900,7 @@ const ClientDetailPage = {
                 UI.toast(`Test SMS sent successfully to ${phone}.`, 'success');
             }
         } else {
-            UI.toast('Failed: ' + (result?.error || 'Unknown error'), 'error');
+            UI.toast(result?.error || 'Falha no envio.', 'error');
         }
     },
 
@@ -871,9 +920,9 @@ const ClientDetailPage = {
                 <div class="p-3 rounded-xl mb-4 border border-red-200 dark:border-red-800/40 bg-red-50 dark:bg-red-900/15 flex items-start gap-3">
                     <i data-lucide="lock" class="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5"></i>
                     <div>
-                        <p class="text-sm font-bold text-red-600 dark:text-red-400">Renewal not yet allowed</p>
+                        <p class="text-sm font-bold text-red-600 dark:text-red-400">Renovação ainda não permitida</p>
                         <p class="text-xs text-red-500 dark:text-red-400 mt-0.5">
-                            The client must have fully paid at least <strong>3 installments</strong> on the current loan before renewing.
+                            O cliente precisa ter pago integralmente pelo menos <strong>3 parcelas</strong> do contrato atual antes de renovar.
                             Currently: <strong>${monthsPaid}</strong> installment${monthsPaid !== 1 ? 's' : ''} completed.
                             <br>${3 - monthsPaid} more installment${(3 - monthsPaid) !== 1 ? 's' : ''} needed.
                         </p>
@@ -888,26 +937,26 @@ const ClientDetailPage = {
                     </p>
                     <div class="grid grid-cols-3 gap-2 text-center">
                         <div class="bg-white/60 dark:bg-slate-800/40 rounded-lg p-2">
-                            <p class="text-[10px] text-gray-500 dark:text-slate-400 uppercase tracking-wider">Total Due</p>
+                            <p class="text-[10px] text-gray-500 dark:text-slate-400 uppercase tracking-wider">Total do contrato</p>
                             <p class="font-bold text-sm text-gray-800 dark:text-white">${UI.formatCurrency(info.total_due)}</p>
                         </div>
                         <div class="bg-white/60 dark:bg-slate-800/40 rounded-lg p-2">
-                            <p class="text-[10px] text-gray-500 dark:text-slate-400 uppercase tracking-wider">Paid</p>
+                            <p class="text-[10px] text-gray-500 dark:text-slate-400 uppercase tracking-wider">Pago</p>
                             <p class="font-bold text-sm text-green-600 dark:text-green-400">${UI.formatCurrency(info.already_paid)}</p>
                         </div>
                         <div class="bg-white/60 dark:bg-slate-800/40 rounded-lg p-2">
-                            <p class="font-bold text-sm text-red-500 dark:text-red-400 uppercase tracking-wider">Still Owed</p>
+                            <p class="font-bold text-sm text-red-500 dark:text-red-400 uppercase tracking-wider">Ainda deve</p>
                             <p class="font-bold text-sm text-red-500 dark:text-red-400">${UI.formatCurrency(info.remaining)}</p>
                         </div>
                     </div>
                     <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-2">
                         <i data-lucide="info" class="w-3 h-3 inline mr-1"></i>
                         Installments fully paid: <strong>${monthsPaid}</strong> /
-                        Monthly installment: <strong>${UI.formatCurrency(info.monthly_payment)}</strong>
+                        Parcela mensal: <strong>${UI.formatCurrency(info.monthly_payment)}</strong>
                     </p>
                 </div>`;
 
-            UI.showModal('Loan Renewal', `
+            UI.showModal('Renovação do contrato', `
                 ${lockBanner}
                 ${balanceBanner}
                 <form onsubmit="ClientDetailPage.submitRefinance(event, '${clientId}', ${activeLoanId})" class="space-y-4">
@@ -915,7 +964,7 @@ const ClientDetailPage = {
                         <div>
                             <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">
                                 Novo crédito total (${UI.currencyCode()}) *
-                                <span class="text-[10px] text-gray-400 font-normal block">Full amount of the new loan</span>
+                                <span class="text-[10px] text-gray-400 font-normal block">Valor total do novo contrato</span>
                             </label>
                             <input name="principal" type="number" class="input" required min="${info.remaining}" step="0.01"
                                    placeholder="15000" ${!canRenew ? 'disabled' : ''}
@@ -937,17 +986,17 @@ const ClientDetailPage = {
                         <div>
                             <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Tipo de juros *</label>
                             <select name="interest_type" class="input select" ${!canRenew ? 'disabled' : ''}>
-                                <option value="fixed" ${defaultType === 'fixed' ? 'selected' : ''}>Fixed</option>
-                                <option value="declining" ${defaultType === 'declining' ? 'selected' : ''}>Declining</option>
+                                <option value="fixed" ${defaultType === 'fixed' ? 'selected' : ''}>Taxa fixa</option>
+                                <option value="declining" ${defaultType === 'declining' ? 'selected' : ''}>Saldo decrescente</option>
                             </select>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Rate Duration</label>
+                            <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Taxa referente a</label>
                             <select name="rate_duration" class="input select" ${!canRenew ? 'disabled' : ''}>
-                                <option value="monthly" selected>Per Month</option>
-                                <option value="total">Total for entire term</option>
+                                <option value="monthly" selected>Ao mês</option>
+                                <option value="total">Total do período</option>
                             </select>
                         </div>
                         <div>
@@ -960,7 +1009,7 @@ const ClientDetailPage = {
                     <div id="refinance-preview" class="hidden">
                         <div class="rounded-xl overflow-hidden border border-blue-200 dark:border-blue-800/40">
                             <div class="bg-blue-500 dark:bg-blue-600 px-4 py-2">
-                                <p class="text-white font-bold text-sm">Renewal Breakdown</p>
+                                <p class="text-white font-bold text-sm">Detalhes da renovação</p>
                             </div>
                             <div class="bg-blue-50 dark:bg-blue-900/10 p-4 space-y-2 text-sm" id="refinance-preview-content"></div>
                         </div>
@@ -998,7 +1047,7 @@ const ClientDetailPage = {
         preview.classList.remove('hidden');
         content.innerHTML = `
             <div class="flex justify-between items-center py-1.5">
-                <span class="text-gray-600 dark:text-slate-400">New loan total</span>
+                <span class="text-gray-600 dark:text-slate-400">Total do novo contrato</span>
                 <span class="font-bold text-gray-900 dark:text-white">${UI.formatCurrency(principal)}</span>
             </div>
             <div class="flex justify-between items-center py-1.5 border-t border-blue-100 dark:border-blue-800/30">
@@ -1011,7 +1060,7 @@ const ClientDetailPage = {
             <div class="flex justify-between items-center py-2 mt-1 rounded-lg px-3 border ${insufficient ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800/40' : 'bg-green-100 dark:bg-green-900/20 border-green-200 dark:border-green-800/40'}">
                 <span class="font-bold ${insufficient ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'} flex items-center gap-1.5">
                     <i data-lucide="banknote" class="w-4 h-4"></i>
-                    ${insufficient ? 'Credit does not cover old balance' : 'Cash to give client'}
+                    ${insufficient ? 'O crédito não cobre o saldo antigo' : 'Valor a entregar ao cliente'}
                 </span>
                 <span class="font-bold text-base ${insufficient ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}">${UI.formatCurrency(cashToClient)}</span>
             </div>
@@ -1049,7 +1098,7 @@ const ClientDetailPage = {
             );
             App.navigate('loan_detail', { id: result.loan_id });
         } else {
-            UI.toast('Error creating renewal loan: ' + (result?.error || 'Unknown'), 'error');
+            UI.toast(result?.error || 'Não foi possível criar a renovação.', 'error');
         }
     },
 
@@ -1119,7 +1168,7 @@ const ClientDetailPage = {
 
         html += `
             <div class="mt-4 pt-3 border-t flex justify-between gap-3 items-center">
-                <button onclick="document.querySelectorAll('.print-item-check').forEach(cb => cb.checked = true)" class="btn btn-sm btn-ghost text-xs">Select All</button>
+                <button onclick="document.querySelectorAll('.print-item-check').forEach(cb => cb.checked = true)" class="btn btn-sm btn-ghost text-xs">Selecionar todos</button>
                 <div class="flex gap-2">
                     <button onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
                     <button onclick="ClientDetailPage.submitPrint()" class="btn btn-primary" ${itemCount === 0 ? 'disabled' : ''}>
@@ -1129,13 +1178,13 @@ const ClientDetailPage = {
             </div>
         `;
 
-        UI.showModal('Print Center', html, { width: 'max-w-xl' });
+        UI.showModal('Central de impressão', html, { width: 'max-w-xl' });
     },
 
     async submitPrint() {
         const checkboxes = document.querySelectorAll('.print-item-check:checked');
         if (checkboxes.length === 0) {
-            UI.toast('Please select at least one document to print', 'warning');
+            UI.toast('Selecione pelo menos um documento para imprimir.', 'warning');
             return;
         }
 
@@ -1156,7 +1205,7 @@ const ClientDetailPage = {
         if (result.success) {
             UI.toast(`Opened ${result.count} document(s) for native printing.`, 'success');
         } else {
-            UI.toast('Error opening print sequence: ' + result.error, 'error');
+            UI.toast(result.error || 'Não foi possível abrir a impressão.', 'error');
         }
     }
 };
@@ -1281,6 +1330,6 @@ ClientDetailPage.openSocialLink = async function (url) {
     }
     const result = await App.api('open_url', url);
     if (!result || !result.success) {
-        UI.toast('Cannot open link: ' + (result?.error || ''), 'error');
+        UI.toast(result?.error || 'Não foi possível abrir o link.', 'error');
     }
 };

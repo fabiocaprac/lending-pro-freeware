@@ -1,6 +1,8 @@
 """
-Lending Pro Freeware — Backup Module
-Local backup (DB + Excel + JSON) and Google Drive sync.
+Prazo Certo — módulo de backup.
+
+Backup local (banco + Excel + JSON), backup agendado com cópia para fora
+da instância, verificação de restauração e sincronização com Google Drive.
 """
 
 import os
@@ -8,6 +10,7 @@ import json
 import shutil
 import socket
 import sqlite3
+import tempfile
 from datetime import datetime
 
 from database import (
@@ -40,6 +43,7 @@ def _export_json(output_path):
         'payment_allocations', 'documents', 'referral_commissions',
         'penalties', 'collectors', 'guarantors', 'collateral',
         'settings', 'schema_migrations', 'audit_events',
+        'message_templates', 'collection_messages',
     ]
 
     for table in tables:
@@ -87,7 +91,7 @@ def backup_local():
         _backup_sqlite_database(db_backup)
         results["files"].append({"type": "db", "path": db_backup})
     except Exception as e:
-        results["errors"].append(f"DB backup failed: {str(e)}")
+        results["errors"].append(f"Falha no backup do banco: {str(e)}")
         results["success"] = False
 
     # 2. Excel export
@@ -96,7 +100,7 @@ def backup_local():
         export_all_to_excel(xlsx_path)
         results["files"].append({"type": "xlsx", "path": xlsx_path})
     except Exception as e:
-        results["errors"].append(f"Excel backup failed: {str(e)}")
+        results["errors"].append(f"Falha no backup em Excel: {str(e)}")
         results["success"] = False
 
     # 3. JSON export
@@ -105,7 +109,7 @@ def backup_local():
         _export_json(json_path)
         results["files"].append({"type": "json", "path": json_path})
     except Exception as e:
-        results["errors"].append(f"JSON backup failed: {str(e)}")
+        results["errors"].append(f"Falha no backup em JSON: {str(e)}")
         results["success"] = False
 
     return results
@@ -163,12 +167,12 @@ def _resolve_backup_dir(backup_name):
     """Return a backup directory only if it lives inside BACKUP_DIR."""
     name = os.path.basename(str(backup_name or "").strip())
     if not name.startswith("backup_"):
-        raise ValueError("Invalid backup name.")
+        raise ValueError("Nome de backup inválido.")
 
     base = os.path.realpath(BACKUP_DIR)
     candidate = os.path.realpath(os.path.join(BACKUP_DIR, name))
     if os.path.commonpath([base, candidate]) != base or not os.path.isdir(candidate):
-        raise ValueError("Backup folder not found.")
+        raise ValueError("Pasta de backup não encontrada.")
     return candidate
 
 
@@ -179,7 +183,7 @@ def _find_backup_db(backup_dir):
         if f.lower().endswith(".db") and os.path.isfile(os.path.join(backup_dir, f))
     ]
     if not db_files:
-        raise ValueError("No SQLite database found in this backup.")
+        raise ValueError("Nenhum banco SQLite encontrado neste backup.")
     db_files.sort()
     return os.path.join(backup_dir, db_files[0])
 
@@ -190,7 +194,7 @@ def _validate_backup_db(db_path):
     try:
         integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
         if integrity != "ok":
-            raise ValueError(f"Backup integrity check failed: {integrity}")
+            raise ValueError(f"Falha na verificação de integridade do backup: {integrity}")
 
         required_tables = {"clients", "loans", "payments", "settings"}
         rows = conn.execute(
@@ -199,7 +203,7 @@ def _validate_backup_db(db_path):
         table_names = {row[0] for row in rows}
         missing = sorted(required_tables - table_names)
         if missing:
-            raise ValueError(f"Backup is missing required tables: {', '.join(missing)}")
+            raise ValueError(f"Backup sem tabelas obrigatórias: {', '.join(missing)}")
     finally:
         conn.close()
 
@@ -215,8 +219,8 @@ def restore_local_backup(backup_name):
 
     safety_backup = backup_local()
     if not safety_backup.get("success"):
-        errors = ", ".join(safety_backup.get("errors", [])) or "unknown error"
-        raise RuntimeError(f"Safety backup failed before restore: {errors}")
+        errors = ", ".join(safety_backup.get("errors", [])) or "erro desconhecido"
+        raise RuntimeError(f"Backup de segurança falhou antes da restauração: {errors}")
 
     target_db = get_db_path()
     for suffix in ("-wal", "-shm"):
@@ -239,7 +243,147 @@ def restore_local_backup(backup_name):
     }
 
 
-# ── Google Drive Integration ─────────────────────────────────────
+# ── Backup agendado fora da instância + verificação de restauração ──
+
+BACKUP_DEST_ENV = "PRAZO_CERTO_BACKUP_DEST"
+
+
+def _prune_backups(base_dir, keep):
+    """Mantém só os `keep` backups mais recentes em base_dir."""
+    if keep is None or int(keep) <= 0 or not os.path.isdir(base_dir):
+        return []
+    entries = sorted(
+        d for d in os.listdir(base_dir)
+        if d.startswith("backup_") and os.path.isdir(os.path.join(base_dir, d))
+    )
+    removed = []
+    for name in entries[: max(0, len(entries) - int(keep))]:
+        shutil.rmtree(os.path.join(base_dir, name), ignore_errors=True)
+        removed.append(name)
+    return removed
+
+
+def run_scheduled_backup(destination_dir=None, keep=30):
+    """Backup automático agendável (cron/systemd/compose).
+
+    Cria o backup local completo e copia a pasta para `destination_dir`
+    (ou para a variável de ambiente PRAZO_CERTO_BACKUP_DEST), que deve
+    apontar para fora da instância — por exemplo uma pasta do servidor
+    sincronizada para outro lugar. Sem destino configurado, o backup
+    fica só local e o retorno avisa isso com clareza.
+    """
+    result = backup_local()
+    outcome = {
+        "success": bool(result.get("success")),
+        "timestamp": result.get("timestamp"),
+        "local_files": [f["path"] for f in result.get("files", [])],
+        "destination": None,
+        "copied_to": None,
+        "pruned": [],
+        "errors": list(result.get("errors", [])),
+    }
+    if not outcome["success"]:
+        return outcome
+
+    dest = destination_dir or os.environ.get(BACKUP_DEST_ENV, "").strip()
+    if not dest:
+        outcome["warning"] = (
+            "Destino externo não configurado (defina PRAZO_CERTO_BACKUP_DEST "
+            "ou passe --destino): o backup ficou apenas dentro da instância."
+        )
+        outcome["pruned"] = _prune_backups(BACKUP_DIR, keep)
+        return outcome
+
+    dest = os.path.abspath(os.path.expanduser(dest))
+    source_dir = os.path.join(BACKUP_DIR, f"backup_{result['timestamp']}")
+    target_dir = os.path.join(dest, f"backup_{result['timestamp']}")
+    try:
+        os.makedirs(dest, exist_ok=True)
+        if os.path.realpath(dest) == os.path.realpath(BACKUP_DIR):
+            raise ValueError("O destino precisa ficar fora da pasta de backups da instância.")
+        shutil.copytree(source_dir, target_dir)
+        _validate_backup_db(_find_backup_db(target_dir))
+    except Exception as e:
+        outcome["success"] = False
+        outcome["errors"].append(f"Falha ao copiar backup para fora da instância: {e}")
+        return outcome
+
+    outcome["destination"] = dest
+    outcome["copied_to"] = target_dir
+    outcome["pruned"] = _prune_backups(dest, keep) + _prune_backups(BACKUP_DIR, keep)
+    return outcome
+
+
+def verify_backup_restore(backup_name):
+    """Testa a restauração sem tocar no banco ativo.
+
+    Copia o banco do backup para uma pasta temporária, roda a verificação
+    de integridade e conta registros das tabelas principais.
+    """
+    backup_dir = _resolve_backup_dir(backup_name)
+    source_db = _find_backup_db(backup_dir)
+    _validate_backup_db(source_db)
+
+    with tempfile.TemporaryDirectory(prefix="prazo-certo-restore-") as tmp:
+        restored_db = os.path.join(tmp, "restaurado.db")
+        shutil.copy2(source_db, restored_db)
+        conn = sqlite3.connect(restored_db)
+        try:
+            integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+            counts = {}
+            for table in ("clients", "loans", "payments", "amortization_schedule",
+                          "collection_messages", "message_templates"):
+                exists = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    (table,),
+                ).fetchone()
+                counts[table] = (
+                    conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                    if exists else None
+                )
+        finally:
+            conn.close()
+
+    return {
+        "success": integrity == "ok",
+        "backup": backup_name,
+        "integrity": integrity,
+        "counts": counts,
+    }
+
+
+def _main(argv=None):
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Backup agendado do Prazo Certo (uso em cron/systemd/compose)."
+    )
+    parser.add_argument("--agendado", action="store_true",
+                        help="Cria o backup e copia para o destino externo.")
+    parser.add_argument("--destino", default="",
+                        help="Pasta fora da instância (ou variável PRAZO_CERTO_BACKUP_DEST).")
+    parser.add_argument("--manter", type=int, default=30,
+                        help="Quantos backups manter (padrão: 30).")
+    parser.add_argument("--verificar", metavar="BACKUP",
+                        help="Testa a restauração de um backup (ex.: backup_20261216_120000_000000).")
+    args = parser.parse_args(argv)
+
+    if args.verificar:
+        print(json.dumps(verify_backup_restore(args.verificar), ensure_ascii=False, indent=2))
+        return 0
+    if args.agendado:
+        outcome = run_scheduled_backup(args.destino or None, keep=args.manter)
+        print(json.dumps(outcome, ensure_ascii=False, indent=2))
+        return 0 if outcome["success"] else 1
+    parser.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())
+
+
+# ── Google Drive (sincronização opcional) ────────────────────────
 
 DRIVE_CREDENTIALS_PATH = os.path.join(APP_SUPPORT_DIR, "google_credentials.json")
 DRIVE_TOKEN_PATH = os.path.join(APP_SUPPORT_DIR, "google_token.json")
@@ -260,13 +404,13 @@ def sync_to_drive():
     if not is_drive_configured():
         return {
             "success": False,
-            "error": "Google Drive not configured. Place credentials.json in app support folder."
+            "error": "Google Drive não configurado. Coloque o arquivo de credenciais na pasta de dados do aplicativo."
         }
 
     if not check_internet():
         return {
             "success": False,
-            "error": "No internet connection. Backup saved locally."
+            "error": "Sem conexão com a internet. Backup salvo localmente."
         }
 
     try:
@@ -314,7 +458,7 @@ def sync_to_drive():
         # Create fresh local backup first
         backup_result = backup_local()
         if not backup_result['success']:
-            return {"success": False, "error": "Local backup failed before upload"}
+            return {"success": False, "error": "Backup local falhou antes do envio"}
 
         # Upload each backup file
         uploaded = []
@@ -341,7 +485,7 @@ def sync_to_drive():
         backup_local()
         return {
             "success": False,
-            "error": f"Drive sync failed: {str(e)}. Local backup created as fallback."
+            "error": f"Falha na sincronização com o Drive: {str(e)}. Backup local criado como reserva."
         }
 
 

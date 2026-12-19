@@ -2223,11 +2223,20 @@ body {
 .stat-value {
     margin-top: 5px;
     color: var(--text-primary);
-    font-size: 22px;
+    /* Valor nunca parte no meio do número: fonte encolhe com a largura. */
+    font-size: clamp(14px, 4.6vw, 22px);
     font-weight: 700;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+}
+
+.stat-strip-value {
+    font-size: clamp(13px, 4.2vw, 18px);
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .stat-extra {
@@ -2283,7 +2292,10 @@ body {
     }
 
     #page-title {
-        max-width: 126px;
+        /* Título inteiro no mobile: fonte menor e mais largura útil
+           (ações secundárias da barra já somem nesta faixa). */
+        max-width: 46vw;
+        font-size: 15px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -2350,6 +2362,16 @@ body {
 
     .stat-card {
         min-height: 100px;
+        padding: 14px 12px;
+    }
+
+    .stat-icon {
+        width: 26px;
+        height: 26px;
+    }
+
+    .stat-extra {
+        overflow-wrap: anywhere;
     }
 
     .grid.grid-cols-2 {

@@ -1,12 +1,12 @@
 /**
- * Prazo Certo — Alerts Page
- * Overdue payment alerts + SMS notification system.
- * Dual-mode SMS: iPhone connected to Mac (Continuity) OR API (Semaphore/Twilio)
+ * Prazo Certo — Página de alertas
+ * Alertas de parcelas vencidas; cobrança pelo WhatsApp.
+ * (Funções de SMS legadas mantidas no código, fora da UI principal.)
  */
 const AlertsPage = {
     _alerts: [],
     _filter: 'all',  // all | critical | high | medium | low
-    _currentAlert: null,  // Store current alert for modal use
+    _currentAlert: null,  // Guarda o alerta atual para o modal
 
     async render() {
         const content = document.getElementById('page-content');
@@ -21,31 +21,31 @@ const AlertsPage = {
         this._settings = settings;
         this._templates = templates;
 
-        // Severity counts
+        // Contagem por gravidade
         const counts = { all: alerts.length, critical: 0, high: 0, medium: 0, low: 0 };
         alerts.forEach(a => counts[a.severity]++);
 
         const totalDue = alerts.reduce((s, a) => s + a.total_overdue_amount, 0);
 
         content.innerHTML = `
-            <!-- Header Stats Strip -->
+            <!-- Faixa de indicadores -->
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5 stagger">
-                ${this._statStrip('alert-triangle', 'Overdue Clients', counts.all, '#FF3B30', '#FF3B30')}
-                ${this._statStrip('flame', 'Critical (60d+)', counts.critical, '#FF2D55', '#FF2D55')}
-                ${this._statStrip('clock', 'Urgent (30-59d)', counts.high, '#FF9500', '#FF9500')}
-                ${this._statStrip('banknote', 'Total Due', UI.formatCurrency(totalDue), '#007AFF', '#007AFF')}
+                ${this._statStrip('alert-triangle', 'Clientes em atraso', counts.all, '#FF3B30', '#FF3B30')}
+                ${this._statStrip('flame', 'Críticos (60+ dias)', counts.critical, '#FF2D55', '#FF2D55')}
+                ${this._statStrip('clock', 'Urgentes (30–59 dias)', counts.high, '#FF9500', '#FF9500')}
+                ${this._statStrip('banknote', 'Total vencido', UI.formatCurrency(totalDue), '#007AFF', '#007AFF')}
             </div>
 
-            <!-- Filter bar -->
+            <!-- Barra de filtros -->
             <div class="glass-card p-4 mb-4">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--text-tertiary)">Filter:</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--text-tertiary)">Filtro:</span>
                     ${[
-                { key: 'all', label: 'All', count: counts.all, color: 'btn-ghost' },
-                { key: 'critical', label: 'Critical', count: counts.critical, color: 'btn-danger' },
-                { key: 'high', label: 'Urgent', count: counts.high, color: '' },
-                { key: 'medium', label: 'Moderate', count: counts.medium, color: '' },
-                { key: 'low', label: 'Minor', count: counts.low, color: '' },
+                { key: 'all', label: 'Todos', count: counts.all, color: 'btn-ghost' },
+                { key: 'critical', label: 'Críticos', count: counts.critical, color: 'btn-danger' },
+                { key: 'high', label: 'Urgentes', count: counts.high, color: '' },
+                { key: 'medium', label: 'Moderados', count: counts.medium, color: '' },
+                { key: 'low', label: 'Leves', count: counts.low, color: '' },
             ].map(f => `
                         <button id="alert-filter-${f.key}" onclick="AlertsPage.setFilter('${f.key}')"
                             class="btn btn-sm ${this._filter === f.key ? 'btn-primary' : 'btn-ghost'}">
@@ -53,16 +53,10 @@ const AlertsPage = {
                         </button>
                     `).join('')}
                     <div class="flex-1"></div>
-                    ${counts.all > 0 ? `
-                    <button onclick="AlertsPage.sendBulkSMS()" class="btn btn-sm"
-                        style="background:#17845b; color:white;">
-                        <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
-                        SMS em lote
-                    </button>` : ''}
                 </div>
             </div>
 
-            <!-- Alerts List -->
+            <!-- Lista de alertas -->
             <div id="alerts-list">
                 ${this._renderAlertsList(alerts)}
             </div>
@@ -73,14 +67,14 @@ const AlertsPage = {
 
     _statStrip(icon, label, value, color, glowColor) {
         return `
-            <div class="glass-card p-4 flex items-center gap-3">
+            <div class="glass-card p-4 flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0"
                      style="background: ${color}22; border: 1px solid ${color}33;">
                     <i data-lucide="${icon}" class="w-5 h-5" style="color:${color}"></i>
                 </div>
                 <div>
                     <p class="text-xs font-medium" style="color:var(--text-tertiary)">${label}</p>
-                    <p class="text-lg font-bold leading-tight" style="color:var(--text-primary)">${value}</p>
+                    <p class="stat-strip-value" style="color:var(--text-primary)">${value}</p>
                 </div>
             </div>
         `;
@@ -103,7 +97,7 @@ const AlertsPage = {
                 );
             }
             return `<div class="glass-card p-8 text-center">
-                <p class="text-gray-400 dark:text-slate-500">No clients in this category</p>
+                <p class="text-gray-400 dark:text-slate-500">Nenhum cliente nesta categoria</p>
             </div>`;
         }
 
@@ -116,27 +110,27 @@ const AlertsPage = {
 
     _alertCard(a) {
         const sev = {
-            critical: { color: '#FF2D55', bg: 'rgba(255,45,85,0.08)', border: 'rgba(255,45,85,0.25)', label: 'CRITICAL', barW: '100%' },
-            high: { color: '#FF9500', bg: 'rgba(255,149,0,0.08)', border: 'rgba(255,149,0,0.25)', label: 'URGENT', barW: '75%' },
-            medium: { color: '#FFCC00', bg: 'rgba(255,204,0,0.08)', border: 'rgba(255,204,0,0.25)', label: 'MODERATE', barW: '50%' },
-            low: { color: '#34C759', bg: 'rgba(52,199,89,0.08)', border: 'rgba(52,199,89,0.25)', label: 'MINOR', barW: '25%' },
+            critical: { color: '#FF2D55', bg: 'rgba(255,45,85,0.08)', border: 'rgba(255,45,85,0.25)', label: 'CRÍTICO', barW: '100%' },
+            high: { color: '#FF9500', bg: 'rgba(255,149,0,0.08)', border: 'rgba(255,149,0,0.25)', label: 'URGENTE', barW: '75%' },
+            medium: { color: '#FFCC00', bg: 'rgba(255,204,0,0.08)', border: 'rgba(255,204,0,0.25)', label: 'MODERADO', barW: '50%' },
+            low: { color: '#34C759', bg: 'rgba(52,199,89,0.08)', border: 'rgba(52,199,89,0.25)', label: 'LEVE', barW: '25%' },
         }[a.severity];
 
         const name = `${a.first_name} ${a.last_name}`;
         const initials = `${a.first_name[0]}${a.last_name[0]}`.toUpperCase();
         const hasPhone = a.contact && a.contact.trim().length > 3;
 
-        // Store alert data safely using index into _alerts array
+        // Guarda o alerta com segurança pelo índice em _alerts
         const alertIndex = this._alerts.findIndex(x => x.loan_id === a.loan_id);
 
         return `
             <div class="glass-card overflow-hidden" style="border: 1px solid ${sev.border}; background: ${sev.bg};">
-                <!-- Severity bar -->
+                <!-- Barra de gravidade -->
                 <div style="height:3px; width:${sev.barW}; background:${sev.color};"></div>
 
                 <div class="p-4">
                     <div class="flex items-start gap-4">
-                        <!-- Avatar + severity badge -->
+                        <!-- Avatar + selo de gravidade -->
                         <div class="relative flex-shrink-0">
                             <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-white text-sm font-bold"
                                  style="background:${sev.color};">
@@ -144,11 +138,11 @@ const AlertsPage = {
                             </div>
                             <div class="absolute -bottom-1 -right-1 text-[10px] px-1 rounded-full font-bold"
                                  style="background:${sev.color}; color:white; font-size:9px;">
-                                ${a.days_overdue}d
+                                ${a.days_overdue} dias
                             </div>
                         </div>
 
-                        <!-- Info -->
+                        <!-- Informações -->
                         <div class="flex-1 min-w-0">
                             <div class="flex items-start justify-between gap-2 flex-wrap">
                                 <div>
@@ -163,7 +157,7 @@ const AlertsPage = {
                                         </span>
                                     </div>
                                     <p class="text-xs mt-0.5" style="color:var(--text-tertiary)">
-                                        ${a.client_id} • Loan #${a.loan_id}
+                                        ${a.client_id} • Empréstimo nº ${a.loan_id}
                                     </p>
                                 </div>
                                 <div class="text-right">
@@ -171,56 +165,56 @@ const AlertsPage = {
                                         ${UI.formatCurrency(a.total_overdue_amount)}
                                     </p>
                                     <p class="text-xs" style="color:var(--text-tertiary)">
-                                        ${a.missed_count} missed installment${a.missed_count > 1 ? 's' : ''}
+                                        ${a.missed_count} parcela${a.missed_count > 1 ? 's' : ''} vencida${a.missed_count > 1 ? 's' : ''}
                                     </p>
                                 </div>
                             </div>
 
-                            <!-- Details row -->
+                            <!-- Linha de detalhes -->
                             <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs" style="color:var(--text-secondary)">
                                 <span>
                                     <i data-lucide="calendar-x" class="w-3 h-3 inline-block mr-1 opacity-60"></i>
-                                    First overdue: ${UI.formatDate(a.earliest_due)}
+                                    Primeiro vencimento: ${UI.formatDate(a.earliest_due)}
                                 </span>
                                 <span>
                                     <i data-lucide="credit-card" class="w-3 h-3 inline-block mr-1 opacity-60"></i>
-                                    Monthly: ${UI.formatCurrency(a.monthly_payment)}
+                                    Parcela mensal: ${UI.formatCurrency(a.monthly_payment)}
                                 </span>
                                 ${hasPhone ? `
                                 <button onclick="AlertsPage._copyPhone('${a.contact}')"
                                     class="flex items-center gap-1 hover:text-blue-500 transition cursor-pointer"
-                                    title="Copy number">
+                                    title="Copiar número">
                                     <i data-lucide="phone" class="w-3 h-3 opacity-60"></i>
                                     <span class="font-mono">${a.contact}</span>
                                 </button>` : `
                                 <span class="opacity-40">
                                     <i data-lucide="phone-off" class="w-3 h-3 inline-block mr-1 opacity-60"></i>
-                                    Sem telefone info
+                                    Sem telefone cadastrado
                                 </span>`}
                             </div>
                         </div>
                     </div>
 
-                    <!-- Action buttons -->
+                    <!-- Botões de ação -->
                     <div class="flex flex-wrap gap-2 mt-3 pt-3"
                          style="border-top: 0.5px solid rgba(255,255,255,0.07);">
                         ${hasPhone ? `
-                        <button onclick="AlertsPage.openSmsModal(${alertIndex})"
-                            class="btn btn-sm btn-primary flex items-center gap-1.5">
-                            <i data-lucide="send" class="w-3.5 h-3.5"></i> Enviar SMS
-                        </button>
                         <button onclick="AlertsPage._callPhone('${a.contact}')"
                             class="btn btn-sm btn-ghost flex items-center gap-1.5">
-                            <i data-lucide="phone-call" class="w-3.5 h-3.5"></i> Call
+                            <i data-lucide="phone-call" class="w-3.5 h-3.5"></i> Ligar
                         </button>` : `
                         <span class="text-xs italic" style="color:var(--text-tertiary)">
-                            No phone number —
+                            Sem telefone —
                             <button onclick="App.navigate('client_detail', {id: '${a.client_id}'})"
-                                class="text-blue-500 hover:underline">Edit profile</button>
+                                class="text-blue-500 hover:underline">Editar cadastro</button>
                         </span>`}
+                        <button onclick="WhatsAppCollection.open({loanId: ${a.loan_id}}, {onSent: () => AlertsPage.render()})"
+                            class="btn btn-sm btn-success flex items-center gap-1.5">
+                            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Cobrar no WhatsApp
+                        </button>
                         <button onclick="App.navigate('loan_detail', {id: ${a.loan_id}})"
                             class="btn btn-sm btn-ghost flex items-center gap-1.5">
-                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> View Loan
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Ver contrato
                         </button>
                     </div>
                 </div>
@@ -231,7 +225,7 @@ const AlertsPage = {
     setFilter(f) {
         this._filter = f;
 
-        // Update button states
+        // Atualiza o estado dos botões
         ['all', 'critical', 'high', 'medium', 'low'].forEach(k => {
             const btn = document.getElementById(`alert-filter-${k}`);
             if (btn) {
@@ -240,7 +234,7 @@ const AlertsPage = {
             }
         });
 
-        // Re-render list
+        // Renderiza a lista de novo
         const list = document.getElementById('alerts-list');
         if (list) {
             list.innerHTML = this._renderAlertsList(this._alerts);
@@ -248,13 +242,13 @@ const AlertsPage = {
         }
     },
 
-    // ─── SMS Modal ───────────────────────────────────────────────
-    // alertIndex is the index into this._alerts array (safe, no JSON-in-HTML)
+    // ─── Modal de SMS ────────────────────────────────────────────
+    // alertIndex é o índice em this._alerts (seguro, sem JSON no HTML)
     openSmsModal(alertIndex) {
         const alert = this._alerts[alertIndex];
         if (!alert) return;
 
-        // Store current alert for use by send/apply functions
+        // Guarda o alerta atual para as funções de envio/aplicar modelo
         this._currentAlert = alert;
 
         const settings = this._settings || {};
@@ -269,14 +263,14 @@ const AlertsPage = {
                 .replace(/{date}/g, alert.earliest_due)
                 .replace(/{days}/g, alert.days_overdue)
                 .replace(/{company}/g, companyName)
-                .replace(/{phone}/g, companyPhone || '[your number]');
+                .replace(/{phone}/g, companyPhone || '[seu número]');
         };
 
         const firstTemplate = templates.length > 0 ? fillTemplate(templates[0].text) : '';
 
-        UI.showModal(`Enviar SMS to ${alert.first_name} ${alert.last_name}`, `
+        UI.showModal(`Enviar SMS para ${alert.first_name} ${alert.last_name}`, `
             <div class="space-y-4">
-                <!-- Client info strip -->
+                <!-- Faixa com os dados do cliente -->
                 <div class="flex items-center gap-3 p-3 rounded-xl"
                      style="background: var(--surface-2);">
                     <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
@@ -289,14 +283,14 @@ const AlertsPage = {
                     </div>
                     <div class="text-right">
                         <p class="text-xs font-bold" style="color:#FF3B30">${UI.formatCurrency(alert.total_overdue_amount)}</p>
-                        <p class="text-xs" style="color:var(--text-tertiary)">${alert.days_overdue} days overdue</p>
+                        <p class="text-xs" style="color:var(--text-tertiary)">${alert.days_overdue} dias de atraso</p>
                     </div>
                 </div>
 
-                <!-- Template selector -->
+                <!-- Seletor de modelo -->
                 <div>
                     <label class="text-xs font-semibold uppercase tracking-wider mb-2 block"
-                           style="color:var(--text-tertiary)">Message Template</label>
+                           style="color:var(--text-tertiary)">Modelo de mensagem</label>
                     <div class="flex flex-wrap gap-2 mb-3">
                         ${templates.map((t, i) => `
                             <button type="button" onclick="AlertsPage._applyTemplate(${i})"
@@ -305,21 +299,21 @@ const AlertsPage = {
                             </button>
                         `).join('')}
                         <button type="button" onclick="AlertsPage._clearSmsText()"
-                            class="btn btn-sm btn-ghost"><i data-lucide="pencil" class="w-3.5 h-3.5"></i>Custom</button>
+                            class="btn btn-sm btn-ghost"><i data-lucide="pencil" class="w-3.5 h-3.5"></i>Personalizada</button>
                     </div>
                 </div>
 
-                <!-- Message textarea -->
+                <!-- Campo da mensagem -->
                 <div>
                     <label class="text-xs font-semibold uppercase tracking-wider mb-1.5 block"
-                           style="color:var(--text-tertiary)">Message</label>
+                           style="color:var(--text-tertiary)">Mensagem</label>
                     <textarea id="sms-text" rows="5"
                         class="input w-full font-mono text-sm leading-relaxed resize-none"
-                        placeholder="Write your message here…"
+                        placeholder="Escreva sua mensagem aqui…"
                         oninput="AlertsPage._updateSmsCount()">${firstTemplate}</textarea>
                     <div class="flex justify-between mt-1">
                         <p class="text-xs" style="color:var(--text-tertiary)">
-                            Variables: <code>{name}</code>, <code>{amount}</code>, <code>{date}</code>, <code>{days}</code>, <code>{company}</code>, <code>{phone}</code>
+                            Variáveis: <code>{name}</code>, <code>{amount}</code>, <code>{date}</code>, <code>{days}</code>, <code>{company}</code>, <code>{phone}</code>
                         </p>
                         <p id="sms-char-count" class="text-xs font-mono" style="color:var(--text-tertiary)">
                             ${firstTemplate.length} / 160
@@ -327,10 +321,10 @@ const AlertsPage = {
                     </div>
                 </div>
 
-                <!-- Send method -->
+                <!-- Forma de envio -->
                 <div>
                     <label class="text-xs font-semibold uppercase tracking-wider mb-2 block"
-                           style="color:var(--text-tertiary)">Send Method</label>
+                           style="color:var(--text-tertiary)">Forma de envio</label>
                     <div class="grid grid-cols-2 gap-3">
                         <label class="flex items-start gap-3 p-3 rounded-xl cursor-pointer border-2 transition"
                                style="border-color: var(--accent); background: var(--accent)11;"
@@ -341,10 +335,10 @@ const AlertsPage = {
                             <div>
                                 <p class="text-sm font-semibold flex items-center gap-1.5" style="color:var(--text-primary)">
                                     <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
-                                    iPhone (Mac Continuity)
+                                    iPhone (Continuidade do Mac)
                                 </p>
                                 <p class="text-xs mt-0.5" style="color:var(--text-tertiary)">
-                                    Opens Messages with pre-filled message. Requires iPhone connected via Handoff.
+                                    Abre o Mensagens com a mensagem preenchida. Requer iPhone conectado via Handoff.
                                 </p>
                             </div>
                         </label>
@@ -360,26 +354,26 @@ const AlertsPage = {
                                     SMS API
                                 </p>
                                 <p class="text-xs mt-0.5" style="color:var(--text-tertiary)">
-                                    Send via Semaphore (PH) or Twilio. Requires API key in Settings.
+                                    Envia pela Semaphore (PH) ou Twilio. Requer chave de API nas Configurações.
                                 </p>
                             </div>
                         </label>
                     </div>
                 </div>
 
-                <!-- Action buttons -->
+                <!-- Botões de ação -->
                 <div class="flex gap-3 justify-end pt-2" style="border-top: 0.5px solid var(--surface-2);">
                     <button onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
                     <button onclick="AlertsPage._sendSms()"
                         class="btn btn-primary flex items-center gap-2">
                         <i data-lucide="send" class="w-4 h-4"></i>
-                        Send
+                        Enviar
                     </button>
                 </div>
             </div>
         `, { width: 'max-w-2xl' });
 
-        // Auto-select first template button
+        // Seleciona o primeiro modelo automaticamente
         setTimeout(() => {
             const btn = document.getElementById('tpl-btn-0');
             if (btn) btn.classList.add('btn-primary');
@@ -387,7 +381,7 @@ const AlertsPage = {
         }, 50);
     },
 
-    // Use this._currentAlert (set in openSmsModal) — no JSON-in-HTML issues
+    // Usa this._currentAlert (definido em openSmsModal) — sem JSON no HTML
     _applyTemplate(index) {
         const alert = this._currentAlert;
         if (!alert) return;
@@ -405,7 +399,7 @@ const AlertsPage = {
             .replace(/{date}/g, alert.earliest_due)
             .replace(/{days}/g, alert.days_overdue)
             .replace(/{company}/g, companyName)
-            .replace(/{phone}/g, companyPhone || '[your number]');
+            .replace(/{phone}/g, companyPhone || '[seu número]');
 
         const ta = document.getElementById('sms-text');
         if (ta) {
@@ -413,7 +407,7 @@ const AlertsPage = {
             this._updateSmsCount();
         }
 
-        // Highlight active template button
+        // Destaca o modelo ativo
         document.querySelectorAll('.sms-tpl-btn').forEach((b, i) => {
             b.classList.toggle('btn-primary', i === index);
             b.classList.toggle('btn-ghost', i !== index);
@@ -465,11 +459,11 @@ const AlertsPage = {
         const method = document.querySelector('input[name="sms-method"]:checked')?.value || 'phone';
 
         if (!message) {
-            UI.toast('Please write a message before sending.', 'warning');
+            UI.toast('Escreva uma mensagem antes de enviar.', 'warning');
             return;
         }
         if (!alert || !alert.contact || alert.contact.length < 4) {
-            UI.toast('Invalid phone number.', 'error');
+            UI.toast('Número de telefone inválido.', 'error');
             return;
         }
 
@@ -486,30 +480,30 @@ const AlertsPage = {
         if (result.success) {
             if (method === 'phone') {
                 if (result.method === 'phone_fallback') {
-                    UI.toast('AppleScript unavailable. Messages opened via sms://.', 'warning');
+                    UI.toast('AppleScript indisponível. O Mensagens foi aberto via sms://.', 'warning');
                 } else {
-                    UI.toast('SMS sent via Messages.app (iPhone Continuity).', 'success');
+                    UI.toast('SMS enviado pelo Mensagens (Continuidade do iPhone).', 'success');
                 }
             } else {
-                UI.toast(`SMS sent via ${result.provider || 'API'}.`, 'success');
+                UI.toast(`SMS enviado via ${result.provider || 'API'}.`, 'success');
             }
             SoundEngine.success();
         } else {
-            UI.toast('Failed: ' + (result.error || 'Unknown error'), 'error');
+            UI.toast('Falha: ' + (result.error || 'Erro desconhecido'), 'error');
         }
     },
 
     _copyPhone(phone) {
         navigator.clipboard.writeText(phone).then(() => {
-            UI.toast(`Number copied: ${phone}`, 'success');
+            UI.toast(`Número copiado: ${phone}`, 'success');
             SoundEngine.click();
-        }).catch(() => UI.toast('Could not copy', 'error'));
+        }).catch(() => UI.toast('Não foi possível copiar', 'error'));
     },
 
     _callPhone(phone) {
         const clean = phone.replace(/\s/g, '');
         window.open(`tel:${clean}`);
-        UI.toast(`Calling ${phone}...`, 'info');
+        UI.toast(`Ligando para ${phone}...`, 'info');
     },
 
     // ─── SMS em lote ────────────────────────────────────────────────
@@ -522,18 +516,18 @@ const AlertsPage = {
         const noPhone = filtered.length - withPhone.length;
         const templates = this._templates || [];
 
-        UI.showModal(`SMS em lote — ${filtered.length} client${filtered.length > 1 ? 's' : ''}`, `
+        UI.showModal(`SMS em lote — ${filtered.length} cliente${filtered.length > 1 ? 's' : ''}`, `
             <div class="space-y-4">
                 <div class="p-3 rounded-xl" style="background: var(--surface-2);">
                     <p class="text-sm" style="color:var(--text-primary)">
-                        <strong>${withPhone.length}</strong> client${withPhone.length > 1 ? 's' : ''} with phone number
-                        ${noPhone > 0 ? `• <span style="color:#FF9500">${noPhone} without contact (skipped)</span>` : ''}
+                        <strong>${withPhone.length}</strong> cliente${withPhone.length > 1 ? 's' : ''} com telefone
+                        ${noPhone > 0 ? `• <span style="color:#FF9500">${noPhone} sem contato (ignorado${noPhone > 1 ? 's' : ''})</span>` : ''}
                     </p>
                 </div>
 
                 <div>
                     <label class="text-xs font-semibold uppercase tracking-wider mb-2 block"
-                           style="color:var(--text-tertiary)">Template to use</label>
+                           style="color:var(--text-tertiary)">Modelo a usar</label>
                     <select id="bulk-tpl-select" class="input select w-full">
                         ${templates.map((t, i) => `<option value="${i}">${t.name}</option>`).join('')}
                     </select>
@@ -549,7 +543,7 @@ const AlertsPage = {
                             </div>
                             <span style="color:var(--text-primary)" class="flex-1">${a.first_name} ${a.last_name}</span>
                             <span class="font-mono text-xs" style="color:var(--text-secondary)">${a.contact}</span>
-                            <span class="text-xs font-bold" style="color:#FF3B30">${a.days_overdue}d</span>
+                            <span class="text-xs font-bold" style="color:#FF3B30">${a.days_overdue} dias</span>
                         </div>
                     `).join('')}
                 </div>
@@ -559,8 +553,8 @@ const AlertsPage = {
                            style="border-color:var(--accent)">
                         <input type="radio" name="bulk-method" value="phone" checked class="accent-blue-500">
                         <div>
-                            <p class="text-sm font-semibold" style="color:var(--text-primary)">iPhone (Continuity)</p>
-                            <p class="text-xs" style="color:var(--text-tertiary)">Opens Messages for each client</p>
+                            <p class="text-sm font-semibold" style="color:var(--text-primary)">iPhone (Continuidade)</p>
+                            <p class="text-xs" style="color:var(--text-tertiary)">Abre o Mensagens para cada cliente</p>
                         </div>
                     </label>
                     <label class="flex items-center gap-2 p-3 rounded-xl cursor-pointer border-2"
@@ -568,7 +562,7 @@ const AlertsPage = {
                         <input type="radio" name="bulk-method" value="api" class="accent-blue-500">
                         <div>
                             <p class="text-sm font-semibold" style="color:var(--text-primary)">SMS API</p>
-                            <p class="text-xs" style="color:var(--text-tertiary)">Direct automatic send</p>
+                            <p class="text-xs" style="color:var(--text-tertiary)">Envio automático direto</p>
                         </div>
                     </label>
                 </div>
@@ -577,7 +571,7 @@ const AlertsPage = {
                     <button onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
                     <button onclick="AlertsPage._sendBulk()" class="btn btn-primary">
                         <i data-lucide="send" class="w-4 h-4"></i>
-                        Send to ${withPhone.length} client${withPhone.length > 1 ? 's' : ''}
+                        Enviar para ${withPhone.length} cliente${withPhone.length > 1 ? 's' : ''}
                     </button>
                 </div>
             </div>
@@ -611,14 +605,14 @@ const AlertsPage = {
                 .replace(/{date}/g, a.earliest_due)
                 .replace(/{days}/g, a.days_overdue)
                 .replace(/{company}/g, companyName)
-                .replace(/{phone}/g, companyPhone || '[number]');
+                .replace(/{phone}/g, companyPhone || '[número]');
 
             const fn = method === 'phone' ? 'send_sms_via_phone' : 'send_sms_via_api';
             const res = await App.api(fn, a.contact, message);
 
             if (res.success) {
                 sent++;
-                // Small delay for iPhone method to avoid overwhelming Messages.app
+                // Pequena pausa no modo iPhone para não sobrecarregar o Mensagens
                 if (method === 'phone') await new Promise(r => setTimeout(r, 800));
             } else {
                 failed++;
@@ -626,12 +620,12 @@ const AlertsPage = {
         }
 
         if (method === 'phone') {
-            UI.toast(`${sent} SMS sent via Messages.app (iPhone Continuity). Each client has their own conversation.`, 'success');
+            UI.toast(`${sent} SMS enviados pelo Mensagens (Continuidade do iPhone). Cada cliente tem sua própria conversa.`, 'success');
         } else {
             if (failed === 0) {
-                UI.toast(`${sent} SMS sent successfully.`, 'success');
+                UI.toast(`${sent} SMS enviados com sucesso.`, 'success');
             } else {
-                UI.toast(`${sent} sent, ${failed} failed.`, 'warning');
+                UI.toast(`${sent} enviados, ${failed} falharam.`, 'warning');
             }
         }
         SoundEngine.success();

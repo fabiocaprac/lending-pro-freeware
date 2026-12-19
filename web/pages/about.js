@@ -1,6 +1,6 @@
 /**
- * Prazo Certo — About
- * Product information and contact for custom development requests.
+ * Prazo Certo — Sobre
+ * Informações do produto e contato para pedidos de personalização.
  */
 const AboutPage = {
     async render() {
@@ -24,23 +24,23 @@ const AboutPage = {
                 <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
                     <div class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden"
                          style="background:#071b3a; box-shadow: 0 6px 18px rgba(0,0,0,0.18);">
-                        <img src="assets/lending-pro-mark.png" class="w-full h-full object-cover" alt="Prazo Certo logo">
+                        <img src="assets/lending-pro-mark.png" class="w-full h-full object-cover" alt="Logotipo do Prazo Certo">
                     </div>
                     <div class="text-center sm:text-left min-w-0">
                         <h2 class="text-xl font-bold" style="color: var(--text-primary);">${appName}</h2>
                         <p class="text-sm mt-1" style="color: var(--text-secondary);">
-                            Gestão offline de clientes, empréstimos, parcelas e cobrança.
+                            Gestão de clientes, contratos, parcelas e cobrança para lojas de crediário.
                         </p>
                         <div class="flex flex-wrap items-center gap-2 mt-3 justify-center sm:justify-start">
-                            <span class="badge badge-active">Version ${version}</span>
-                            <span class="badge badge-pending">100% offline</span>
-                            <span class="badge" style="background:rgba(52,199,89,0.12); color:#1A8F3A;">Sem mensalidade</span>
+                            <span class="badge badge-active">Versão ${version}</span>
+                            <span class="badge badge-pending">Crediário organizado</span>
+                            <span class="badge" style="background:rgba(52,199,89,0.12); color:#1A8F3A;">Cobrança no WhatsApp</span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Sur mesure / Personnalisation -->
+            <!-- Sob medida / Personalização -->
             <div class="glass-card p-6 sm:p-8 mb-6 stagger"
                  style="border: 1px solid rgba(0,122,255,0.18); background: linear-gradient(135deg, rgba(0,122,255,0.05), rgba(88,86,214,0.05));">
                 <div class="flex items-center gap-3 mb-4">
@@ -58,7 +58,7 @@ const AboutPage = {
                     adaptado ao seu jeito de trabalhar, o sistema pode ser personalizado.
                 </p>
 
-                <!-- Carte de contact -->
+                <!-- Cartão de contato -->
                 <div class="rounded-2xl p-5" style="background: var(--surface-1); border: 1px solid rgba(0,0,0,0.08);">
                     <div class="flex flex-col sm:flex-row items-center gap-4">
                         <div class="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0"
@@ -81,10 +81,10 @@ const AboutPage = {
                 </div>
             </div>
 
-            <!-- Détails de l'application -->
+            <!-- Detalhes do aplicativo -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 stagger">
                 ${AboutPage._featureCard('shield-check', 'Privacidade total',
-                    'Os dados ficam no seu computador. Sem envio, sem conta na nuvem e sem telemetria.',
+                    'Os dados da sua loja ficam na sua instância isolada, com backup e exportação completa.',
                     'rgba(52,199,89,0.12)', '#1A8F3A')}
                 ${AboutPage._featureCard('calculator', 'Contas certinhas',
                     'Cálculo em centavos, carnê conferido e várias moedas.',
@@ -97,7 +97,7 @@ const AboutPage = {
             <!-- Footer -->
             <div class="mt-6 text-center">
                 <p class="text-xs" style="color: var(--text-tertiary);">
-                    ${appName} · Version ${version} · Aston Swiss App
+                    ${appName} · Versão ${version}
                 </p>
             </div>
         `;

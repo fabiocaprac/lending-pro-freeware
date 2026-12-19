@@ -1,6 +1,6 @@
 /**
- * Prazo Certo — All Payments Page (Enhanced)
- * Shows payment history with: loan amount, paid total, remaining balance, months remaining.
+ * Prazo Certo — Página de pagamentos
+ * Mostra o histórico com: valor do empréstimo, total pago, saldo restante e meses restantes.
  */
 const PaymentsPage = {
     currentPage: 1,
@@ -11,31 +11,31 @@ const PaymentsPage = {
         const content = document.getElementById('page-content');
         content.innerHTML = `
             <div class="space-y-4">
-                <!-- Controls -->
+                <!-- Controles -->
                 <div class="flex flex-wrap gap-3 items-center justify-between">
                     <div class="flex flex-wrap gap-2">
                         <div class="relative">
                             <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
-                            <input type="text" id="payments-search" class="input pl-10" placeholder="Search client..."
+                            <input type="text" id="payments-search" class="input pl-10" placeholder="Buscar cliente..."
                                    value="${this.filterClient}" oninput="PaymentsPage.onSearch(this.value)">
                         </div>
                         <div>
                             <input type="month" id="payments-month" class="input" value="${this.filterMonth}"
-                                   onchange="PaymentsPage.onMonthFilter(this.value)" title="Filter by month">
+                                   onchange="PaymentsPage.onMonthFilter(this.value)" title="Filtrar por mês">
                         </div>
                         ${this.filterMonth || this.filterClient ? `
                             <button onclick="PaymentsPage.clearFilters()" class="btn btn-ghost btn-sm text-red-500">
-                                <i data-lucide="x" class="w-4 h-4"></i> Clear
+                                <i data-lucide="x" class="w-4 h-4"></i> Limpar
                             </button>
                         ` : ''}
                     </div>
                     <div id="payments-summary-badge"></div>
                 </div>
 
-                <!-- Table container -->
+                <!-- Tabela -->
                 <div id="payments-table">${UI.skeleton(8)}</div>
 
-                <!-- Monthly earnings summary -->
+                <!-- Resumo de recebimentos por mês -->
                 <div id="monthly-earnings-panel" class="hidden"></div>
             </div>
         `;
@@ -48,7 +48,7 @@ const PaymentsPage = {
         const container = document.getElementById('payments-table');
         const badge = document.getElementById('payments-summary-badge');
 
-        // Apply filters
+        // Aplica os filtros
         let filtered = payments;
         if (this.filterClient) {
             const q = this.filterClient.toLowerCase();
@@ -63,13 +63,13 @@ const PaymentsPage = {
             filtered = filtered.filter(p => p.payment_date && p.payment_date.startsWith(this.filterMonth));
         }
 
-        // Summary badge
+        // Selo de resumo
         const totalFiltered = filtered.reduce((s, p) => s + p.amount, 0);
         if (badge) {
             badge.innerHTML = `
                 <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/30">
                     <i data-lucide="receipt" class="w-4 h-4 text-blue-500"></i>
-                    <span class="text-sm font-semibold text-blue-700 dark:text-blue-300">${filtered.length} payments</span>
+                    <span class="text-sm font-semibold text-blue-700 dark:text-blue-300">${filtered.length} pagamento${filtered.length === 1 ? '' : 's'}</span>
                     <span class="text-sm font-bold text-blue-600 dark:text-blue-400">${UI.formatCurrency(totalFiltered)}</span>
                 </div>
             `;
@@ -90,16 +90,16 @@ const PaymentsPage = {
                     <table class="data-table min-w-[900px]">
                         <thead>
                             <tr>
-                                <th>Date</th>
-                                <th>Client</th>
-                                <th>Loan #</th>
-                                <th class="text-right">Payment</th>
-                                <th class="text-right">Total Paid</th>
-                                <th class="text-right">Remaining</th>
-                                <th class="text-center">Progress</th>
-                                <th class="text-center">Months Left</th>
-                                <th>Method</th>
-                                <th>Actions</th>
+                                <th>Data</th>
+                                <th>Cliente</th>
+                                <th>Empréstimo nº</th>
+                                <th class="text-right">Pagamento</th>
+                                <th class="text-right">Total pago</th>
+                                <th class="text-right">Saldo restante</th>
+                                <th class="text-center">Progresso</th>
+                                <th class="text-center">Meses restantes</th>
+                                <th>Forma</th>
+                                <th>Ações</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -116,7 +116,7 @@ const PaymentsPage = {
                                     <td>
                                         <div>
                                             <p class="text-sm font-semibold text-gray-800 dark:text-white">${UI.formatDateShort(p.payment_date)}</p>
-                                            <p class="text-xs text-gray-400 dark:text-slate-500">${p.payment_date ? new Date(p.payment_date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short' }) : ''}</p>
+                                            <p class="text-xs text-gray-400 dark:text-slate-500">${p.payment_date ? new Date(p.payment_date + 'T00:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }) : ''}</p>
                                         </div>
                                     </td>
                                     <td>
@@ -136,7 +136,7 @@ const PaymentsPage = {
                                                     class="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                                                 #${p.loan_id}
                                             </button>
-                                            <p class="text-[10px] text-gray-400 dark:text-slate-500">${UI.formatCurrency(p.principal)} • ${p.term_months}mo</p>
+                                            <p class="text-[10px] text-gray-400 dark:text-slate-500">${UI.formatCurrency(p.principal)} • ${p.term_months} meses</p>
                                         </div>
                                     </td>
                                     <td class="text-right">
@@ -145,11 +145,11 @@ const PaymentsPage = {
                                     </td>
                                     <td class="text-right">
                                         <span class="text-sm font-semibold text-gray-700 dark:text-gray-200">${UI.formatCurrency(p.total_paid_on_loan)}</span>
-                                        <p class="text-[10px] text-gray-400 dark:text-slate-500">of ${UI.formatCurrency(p.total_due)}</p>
+                                        <p class="text-[10px] text-gray-400 dark:text-slate-500">de ${UI.formatCurrency(p.total_due)}</p>
                                     </td>
                                     <td class="text-right">
                                         ${isFullyPaid ? `
-                                            <span class="text-xs font-bold text-green-600 dark:text-green-400">✓ PAID</span>
+                                            <span class="text-xs font-bold text-green-600 dark:text-green-400">✓ QUITADO</span>
                                         ` : `
                                             <span class="text-sm font-semibold text-orange-600 dark:text-orange-400">${UI.formatCurrency(p.remaining_balance)}</span>
                                         `}
@@ -159,16 +159,16 @@ const PaymentsPage = {
                                             <div class="w-16 h-1.5 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
                                                 <div class="h-1.5 rounded-full ${barColor} transition-all" style="width:${paidPct}%"></div>
                                             </div>
-                                            <span class="text-[10px] text-gray-400">${paidPct}%</span>
+                                            <span class="text-[10px] text-gray-400">${UI.formatPercent(paidPct, 0)}</span>
                                         </div>
                                     </td>
                                     <td class="text-center">
                                         ${isFullyPaid ? `
-                                            <span class="text-xs text-green-600 dark:text-green-400 font-bold">Done</span>
+                                            <span class="text-xs text-green-600 dark:text-green-400 font-bold">Concluído</span>
                                         ` : `
                                             <div>
                                                 <span class="text-sm font-bold ${p.months_remaining <= 2 ? 'text-orange-500' : 'text-gray-700 dark:text-gray-200'}">${p.months_remaining}</span>
-                                                <p class="text-[10px] text-gray-400 dark:text-slate-500">months</p>
+                                                <p class="text-[10px] text-gray-400 dark:text-slate-500">${p.months_remaining === 1 ? 'mês' : 'meses'}</p>
                                             </div>
                                         `}
                                     </td>
@@ -178,11 +178,15 @@ const PaymentsPage = {
                                     <td>
                                         <div class="flex items-center gap-1">
                                             <button onclick="PaymentsPage.generateReceipt(${p.payment_id})"
-                                                    class="btn btn-sm btn-ghost" title="Generate Receipt">
+                                                    class="btn btn-sm btn-ghost" title="Gerar recibo">
                                                 <i data-lucide="file-text" class="w-4 h-4"></i>
                                             </button>
+                                            <button onclick="WhatsAppCollection.open({paymentId: ${p.payment_id}})"
+                                                    class="btn btn-sm btn-ghost text-green-600" title="Enviar recibo no WhatsApp">
+                                                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                                            </button>
                                             <button onclick="PaymentsPage.showVoidPaymentModal(${p.payment_id}, ${Number(p.amount || 0)})"
-                                                    class="btn btn-sm btn-ghost text-red-500" title="Void payment">
+                                                    class="btn btn-sm btn-ghost text-red-500" title="Estornar pagamento">
                                                 <i data-lucide="undo-2" class="w-4 h-4"></i>
                                             </button>
                                         </div>
@@ -212,17 +216,17 @@ const PaymentsPage = {
                         <i data-lucide="bar-chart-2" class="w-5 h-5 text-green-600 dark:text-green-400"></i>
                     </div>
                     <div>
-                        <h3 class="font-bold text-gray-800 dark:text-white">Total Collected Per Month</h3>
-                        <p class="text-xs text-gray-400 dark:text-slate-500">Last 24 months — click on a month to filter</p>
+                        <h3 class="font-bold text-gray-800 dark:text-white">Total recebido por mês</h3>
+                        <p class="text-xs text-gray-400 dark:text-slate-500">Últimos 24 meses — clique em um mês para filtrar</p>
                     </div>
                     <div class="ml-auto text-right">
                         <p class="text-xl font-bold text-green-600 dark:text-green-400">${UI.formatCurrency(earnings.reduce((s, m) => s + m.total_collected, 0))}</p>
-                        <p class="text-xs text-gray-400 dark:text-slate-500">Total all time</p>
+                        <p class="text-xs text-gray-400 dark:text-slate-500">Total geral</p>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
                     ${earnings.map(m => {
-            const monthLabel = new Date(m.month + '-01').toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+            const monthLabel = new Date(m.month + '-01').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
             const pct = maxAmount > 0 ? Math.round((m.total_collected / maxAmount) * 100) : 0;
             const isFiltered = this.filterMonth === m.month;
             return `
@@ -235,7 +239,7 @@ const PaymentsPage = {
                                 </div>
                                 <p class="text-xs font-bold text-gray-700 dark:text-gray-200 text-center">${monthLabel}</p>
                                 <p class="text-xs text-green-600 dark:text-green-400 font-semibold text-center">${UI.formatCurrency(m.total_collected)}</p>
-                                <p class="text-[10px] text-gray-400 dark:text-slate-500 text-center">${m.payment_count} pmts</p>
+                                <p class="text-[10px] text-gray-400 dark:text-slate-500 text-center">${m.payment_count} pagamento${m.payment_count === 1 ? '' : 's'}</p>
                             </div>
                         `;
         }).join('')}
@@ -267,7 +271,7 @@ const PaymentsPage = {
 
     onMonthFilter(val) {
         this.filterMonth = val;
-        // Update the input if triggered from the chart
+        // Atualiza o campo se o clique veio do gráfico
         const monthInput = document.getElementById('payments-month');
         if (monthInput && monthInput.value !== val) monthInput.value = val;
         this.loadPayments();
@@ -286,33 +290,33 @@ const PaymentsPage = {
     },
 
     async generateReceipt(paymentId) {
-        UI.toast('Generating receipt...', 'info');
+        UI.toast('Gerando recibo...', 'info');
         try {
             const result = await App.api('generate_receipt', paymentId);
             if (result && result.success) {
-                UI.toast('Receipt generated!', 'success');
+                UI.toast('Recibo gerado!', 'success');
             } else {
-                UI.toast('Error: ' + (result?.error || 'Could not generate receipt'), 'error');
+                UI.toast('Erro: ' + (result?.error || 'Não foi possível gerar o recibo'), 'error');
             }
         } catch (e) {
-            UI.toast('Error generating receipt', 'error');
+            UI.toast('Erro ao gerar o recibo', 'error');
         }
     },
 
     showVoidPaymentModal(paymentId, amount) {
-        UI.showModal('Void Payment', `
+        UI.showModal('Estornar pagamento', `
             <div class="space-y-4">
                 <div class="p-3 rounded-xl" style="background:rgba(255,59,48,0.06); border:1px solid rgba(255,59,48,0.2);">
-                    <p class="text-sm font-semibold" style="color:var(--apple-red)">This removes ${UI.formatCurrency(amount)} from totals without deleting the original record.</p>
+                    <p class="text-sm font-semibold" style="color:var(--apple-red)">Isso retira ${UI.formatCurrency(amount)} dos totais sem excluir o registro original.</p>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Reason *</label>
-                    <input id="void-payment-reason" class="input" placeholder="Example: duplicate entry" autocomplete="off">
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Motivo *</label>
+                    <input id="void-payment-reason" class="input" placeholder="Ex.: lançamento duplicado" autocomplete="off">
                 </div>
                 <div class="flex gap-3 justify-end pt-2">
                     <button type="button" onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
                     <button onclick="PaymentsPage.submitVoidPayment(${paymentId})" class="btn btn-danger">
-                        <i data-lucide="undo-2" class="w-4 h-4"></i> Void Payment
+                        <i data-lucide="undo-2" class="w-4 h-4"></i> Estornar pagamento
                     </button>
                 </div>
             </div>
@@ -324,17 +328,17 @@ const PaymentsPage = {
     async submitVoidPayment(paymentId) {
         const reason = document.getElementById('void-payment-reason')?.value?.trim() || '';
         if (reason.length < 3) {
-            UI.toast('Reason is required.', 'warning');
+            UI.toast('Informe o motivo.', 'warning');
             return;
         }
         const result = await App.api('void_payment', paymentId, reason);
         if (result && result.success) {
             UI.closeModal();
-            UI.toast('Payment voided.', 'success');
+            UI.toast('Pagamento estornado.', 'success');
             await App.refreshAlertsBadge();
             await Promise.all([this.loadPayments(), this.loadMonthlyEarnings()]);
         } else {
-            UI.toast(result?.error || 'Could not void payment.', 'error');
+            UI.toast(result?.error || 'Não foi possível estornar o pagamento.', 'error');
         }
     }
 };

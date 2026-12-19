@@ -288,9 +288,15 @@ def generate_contract_pdf(loan_id, output_path=None):
         elements.append(Paragraph("GARANTIAS", styles['SectionHeader']))
         collateral_data = [["Descrição", "Tipo", "Valor estimado", "Série / placa", "Situação"]]
         collateral_data.extend([[
-            item['description'], str(item.get('collateral_type') or 'other').replace('_', ' ').title(),
+            item['description'],
+            {'vehicle': 'Veículo', 'real_estate': 'Imóvel', 'equipment': 'Equipamento',
+             'jewelry': 'Joia', 'electronics': 'Eletrônico', 'other': 'Outro'}.get(
+                str(item.get('collateral_type') or 'other'), 'Outro'),
             format_money(item.get('estimated_value') or 0, company['currency']),
-            item.get('plate_number') or item.get('serial_number') or "—", str(item.get('status') or 'pledged').title()
+            item.get('plate_number') or item.get('serial_number') or "—",
+            {'pledged': 'Em garantia', 'released': 'Liberada',
+             'seized': 'Retomada', 'sold': 'Vendida'}.get(
+                str(item.get('status') or 'pledged'), 'Em garantia')
         ] for item in collateral_items])
         collateral_table = Table(collateral_data, colWidths=[135, 75, 90, 90, 70])
         collateral_table.setStyle(TableStyle([

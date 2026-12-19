@@ -1,5 +1,5 @@
 /**
- * Prazo Certo — Clients Page
+ * Prazo Certo — Página de clientes
  */
 const ClientsPage = {
     currentPage: 1,
@@ -47,11 +47,11 @@ const ClientsPage = {
                     <thead>
                         <tr>
                             <th>ID</th>
-                            <th>Name</th>
-                            <th>Contact</th>
-                            <th>Rating</th>
-                            <th>Created</th>
-                            <th class="text-right">Actions</th>
+                            <th>Nome</th>
+                            <th>Contato</th>
+                            <th>Avaliação</th>
+                            <th>Cadastro</th>
+                            <th class="text-right">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -75,10 +75,10 @@ const ClientsPage = {
                                 <td>${UI.starRating(c.rating)}</td>
                                 <td><span class="text-sm text-gray-400 dark:text-slate-500">${UI.formatDate(c.created_at)}</span></td>
                                 <td class="text-right">
-                                    <button onclick="event.stopPropagation(); ClientsPage.showEditForm('${c.id}')" class="btn btn-sm btn-ghost">
+                                    <button onclick="event.stopPropagation(); ClientsPage.showEditForm('${c.id}')" class="btn btn-sm btn-ghost" title="Editar">
                                         <i data-lucide="edit-2" class="w-4 h-4"></i>
                                     </button>
-                                    <button onclick="event.stopPropagation(); ClientsPage.deleteClient('${c.id}')" class="btn btn-sm btn-ghost text-red-500">
+                                    <button onclick="event.stopPropagation(); ClientsPage.deleteClient('${c.id}')" class="btn btn-sm btn-ghost text-red-500" title="Excluir">
                                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                                     </button>
                                 </td>
@@ -157,7 +157,7 @@ const ClientsPage = {
                     </div>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Address</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Endereço</label>
                     <div class="flex gap-2">
                         <div class="relative flex-1">
                             <input name="address" id="create-address-input" class="input w-full" placeholder="Digite para buscar o endereço…"
@@ -180,7 +180,7 @@ const ClientsPage = {
                         <input name="contact" type="tel" class="input" placeholder="(11) 98765-4321">
                     </div>
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Rating</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Avaliação</label>
                         <select name="rating" class="input select">
                             <option value="1">⭐ 1 estrela</option>
                             <option value="2">⭐⭐ 2 estrelas</option>
@@ -192,8 +192,8 @@ const ClientsPage = {
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Email</label>
-                        <input name="email" type="email" class="input" placeholder="juan@example.com">
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">E-mail</label>
+                        <input name="email" type="email" class="input" placeholder="E-mail do cliente">
                     </div>
                     <div>
                         <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Renda mensal (${UI.currencyCode()})</label>
@@ -208,7 +208,7 @@ const ClientsPage = {
                     </select>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Notes</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Observações</label>
                     <textarea name="notes" class="input" rows="2" placeholder="Observações..."></textarea>
                 </div>
                 <div class="flex gap-3 justify-end pt-2">
@@ -217,7 +217,7 @@ const ClientsPage = {
                 </div>
             </form>
         `, { width: 'max-w-xl' });
-        // Activer le clic-outside pour fermer le dropdown adresse
+        // Ativa o clique fora para fechar a lista de endereços
         setTimeout(function () { ClientsPage._setupOutsideClick(); }, 100);
     },
 
@@ -248,7 +248,7 @@ const ClientsPage = {
             return;
         }
         UI.closeModal();
-        UI.toast(`Client ${id} cadastrado com sucesso!`, 'success');
+        UI.toast(`Cliente ${id} cadastrado com sucesso!`, 'success');
         if (App.currentPage === 'clients') await this.loadClients();
         else App.navigate('clients');
     },
@@ -298,12 +298,12 @@ const ClientsPage = {
                     <div>
                         <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Gênero</label>
                         <select name="gender" class="input select">
-                            ${[['','— Não informado —'],['female','Female'],['male','Male'],['non_binary','Não binário'],['prefer_not_to_say','Prefiro não dizer']].map(([value,label]) => `<option value="${value}" ${client.gender === value ? 'selected' : ''}>${label}</option>`).join('')}
+                            ${[['','— Não informado —'],['female','Feminino'],['male','Masculino'],['non_binary','Não binário'],['prefer_not_to_say','Prefiro não dizer']].map(([value,label]) => `<option value="${value}" ${client.gender === value ? 'selected' : ''}>${label}</option>`).join('')}
                         </select>
                     </div>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Address</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Endereço</label>
                     <div class="flex gap-2">
                         <div class="relative flex-1">
                             <input name="address" id="edit-address-input" class="input w-full" placeholder="Digite para buscar o endereço…"
@@ -327,16 +327,16 @@ const ClientsPage = {
                         <input name="contact" type="tel" class="input" placeholder="(11) 98765-4321" value="${client.contact || ''}">
                     </div>
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Rating</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Avaliação</label>
                         <select name="rating" class="input select">
-                            ${[1, 2, 3, 4, 5].map(i => `<option value="${i}" ${client.rating === i ? 'selected' : ''}>${'⭐'.repeat(i)} ${i} Star${i > 1 ? 's' : ''}</option>`).join('')}
+                            ${[1, 2, 3, 4, 5].map(i => `<option value="${i}" ${client.rating === i ? 'selected' : ''}>${'⭐'.repeat(i)} ${i} estrela${i > 1 ? 's' : ''}</option>`).join('')}
                         </select>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Email</label>
-                        <input name="email" type="email" class="input" placeholder="juan@example.com" value="${client.email || ''}">
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">E-mail</label>
+                        <input name="email" type="email" class="input" placeholder="E-mail do cliente" value="${client.email || ''}">
                     </div>
                     <div>
                         <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Renda mensal (${UI.currencyCode()})</label>
@@ -351,16 +351,16 @@ const ClientsPage = {
                     </select>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Notes</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Observações</label>
                     <textarea name="notes" class="input" rows="2">${client.notes || ''}</textarea>
                 </div>
                 <div class="flex gap-3 justify-end pt-2">
                     <button type="button" onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
-                    <button type="submit" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Save Changes</button>
+                    <button type="submit" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Salvar alterações</button>
                 </div>
             </form>
         `, { width: 'max-w-xl' });
-        // Activer le clic-outside pour fermer le dropdown adresse
+        // Ativa o clique fora para fechar a lista de endereços
         setTimeout(function () { ClientsPage._setupOutsideClick(); }, 100);
     },
 
@@ -391,26 +391,26 @@ const ClientsPage = {
             return;
         }
         UI.closeModal();
-        UI.toast('Client updated successfully!', 'success');
+        UI.toast('Cliente atualizado com sucesso!', 'success');
         this.loadClients();
     },
 
     deleteClient(clientId) {
-        UI.confirm(`Are you sure you want to delete client ${clientId}? This will also delete all their loans and payments.`,
+        UI.confirm(`Tem certeza de que deseja excluir o cliente ${clientId}? Isso também excluirá todos os empréstimos e pagamentos dele.`,
             async () => {
                 await App.api('delete_client', clientId);
-                UI.toast('Client deleted', 'success');
+                UI.toast('Cliente excluído', 'success');
                 ClientsPage.loadClients();
             }
         );
     },
 
-    // ─── Address Autocomplete (OpenStreetMap Nominatim — free, no API key) ─────
+    // ─── Autocompletar endereço (OpenStreetMap Nominatim — grátis, sem chave de API) ─
     _addrTimer: null,
     _addrCoords: {},  // { inputId -> { lat, lon } }
-    _outsideClickBound: null,  // reference au listener de clic-outside
+    _outsideClickBound: null,  // referência ao ouvinte de clique fora
 
-    // Ferme tous les dropdowns d'adresse ouverts
+    // Fecha todas as listas de endereço abertas
     _closeAllAddrDropdowns() {
         ['create-addr-results', 'edit-addr-results', 'cdetail-addr-results'].forEach(function (id) {
             const el = document.getElementById(id);
@@ -418,9 +418,9 @@ const ClientsPage = {
         });
     },
 
-    // Installe (ou reinstalle) le listener de clic-outside
+    // Instala (ou reinstala) o ouvinte de clique fora
     _setupOutsideClick() {
-        // Retirer l'ancien listener s'il existe
+        // Remove o ouvinte antigo, se existir
         if (ClientsPage._outsideClickBound) {
             document.removeEventListener('click', ClientsPage._outsideClickBound, true);
         }
@@ -452,18 +452,18 @@ const ClientsPage = {
         }
 
         this._addrTimer = setTimeout(async () => {
-            results.innerHTML = '<div class="px-4 py-3 text-xs text-gray-400 dark:text-slate-500 flex items-center gap-2"><div class="w-3 h-3 border border-gray-400 border-t-transparent rounded-full animate-spin"></div> Searching…</div>';
+            results.innerHTML = '<div class="px-4 py-3 text-xs text-gray-400 dark:text-slate-500 flex items-center gap-2"><div class="w-3 h-3 border border-gray-400 border-t-transparent rounded-full animate-spin"></div> Buscando endereço…</div>';
             results.classList.remove('hidden');
             try {
                 const url = `https://nominatim.openstreetmap.org/search?` +
                     `q=${encodeURIComponent(query)}&format=json&addressdetails=1&limit=7`;
                 const resp = await fetch(url, {
-                    headers: { 'Accept-Language': 'en', 'User-Agent': 'Lending-Pro-Freeware/1.0' }
+                    headers: { 'Accept-Language': 'pt-BR', 'User-Agent': 'Prazo-Certo/1.0' }
                 });
                 const places = await resp.json();
 
                 if (!places.length) {
-                    results.innerHTML = '<div class="px-4 py-3 text-xs text-gray-400 dark:text-slate-500">No addresses found. Try more details.</div>';
+                    results.innerHTML = '<div class="px-4 py-3 text-xs text-gray-400 dark:text-slate-500">Nenhum endereço encontrado. Tente informar mais detalhes.</div>';
                     return;
                 }
 
@@ -503,25 +503,25 @@ const ClientsPage = {
                 });
 
             } catch (err) {
-                results.innerHTML = '<div class="px-4 py-3 text-xs text-red-400">Could not reach OpenStreetMap. Check your internet connection.</div>';
+                results.innerHTML = '<div class="px-4 py-3 text-xs text-red-400">Não foi possível acessar o OpenStreetMap. Verifique sua conexão com a internet.</div>';
             }
         }, 450);
     },
 
     _pickAddress(inputId, resultsId, label, lat, lon) {
-        // IMPORTANT: annuler le timer en cours pour eviter que la liste re-apparaisse
+        // IMPORTANTE: cancela o temporizador para a lista não reaparecer
         clearTimeout(ClientsPage._addrTimer);
         const input = document.getElementById(inputId);
         const results = document.getElementById(resultsId);
         if (input) input.value = label;
         if (results) results.classList.add('hidden');
-        // Store coords for map button
+        // Guarda as coordenadas para o botão do mapa
         if (!ClientsPage._addrCoords) ClientsPage._addrCoords = {};
         ClientsPage._addrCoords[inputId] = { lat: parseFloat(lat), lon: parseFloat(lon), label };
         if (typeof SoundEngine !== 'undefined') SoundEngine.click();
     },
 
-    // Legacy alias kept for client_detail.js which still calls selectAddress
+    // Apelido antigo mantido para client_detail.js, que ainda chama selectAddress
     selectAddress(resultsId, label) {
         const inputId = resultsId === 'create-addr-results' ? 'create-address-input'
             : resultsId === 'edit-addr-results' ? 'edit-address-input'
@@ -532,27 +532,27 @@ const ClientsPage = {
     openMapFromInput(inputId) {
         const input = document.getElementById(inputId);
         const address = input ? input.value.trim() : '';
-        if (!address) { UI.toast('Please enter or select an address first.', 'warning'); return; }
+        if (!address) { UI.toast('Informe ou selecione um endereço primeiro.', 'warning'); return; }
 
-        // Fermer le dropdown avant d'ouvrir la carte
+        // Fecha a lista antes de abrir o mapa
         clearTimeout(ClientsPage._addrTimer);
         ClientsPage._closeAllAddrDropdowns();
 
         const coords = ClientsPage._addrCoords && ClientsPage._addrCoords[inputId];
         if (coords && coords.lat) {
-            // On a deja des coords stockees (selection depuis dropdown ou drag precedent)
+            // Já há coordenadas guardadas (escolha na lista ou arrasto anterior)
             UI.showMapModal(address, coords.lat, coords.lon, inputId);
         } else {
-            // Pas de coords : geocoder le texte saisi
-            UI.toast('Locating address…', 'info');
+            // Sem coordenadas: geocodifica o texto digitado
+            UI.toast('Localizando endereço…', 'info');
             fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(address) + '&format=json&limit=1',
-                { headers: { 'Accept-Language': 'en', 'User-Agent': 'Lending-Pro-Freeware/1.0' } })
+                { headers: { 'Accept-Language': 'pt-BR', 'User-Agent': 'Prazo-Certo/1.0' } })
                 .then(function (r) { return r.json(); })
                 .then(function (results) {
                     if (results.length) {
                         const lat = parseFloat(results[0].lat);
                         const lon = parseFloat(results[0].lon);
-                        // Stocker les coords geocodees
+                        // Guarda as coordenadas geocodificadas
                         if (!ClientsPage._addrCoords) ClientsPage._addrCoords = {};
                         ClientsPage._addrCoords[inputId] = { lat: lat, lon: lon, label: address };
                         UI.showMapModal(address, lat, lon, inputId);
@@ -564,12 +564,12 @@ const ClientsPage = {
         }
     },
 
-    // Called from client profile view (no input field — just an address string)
+    // Chamado da ficha do cliente (sem campo — só o texto do endereço)
     openMapForAddress(address) {
         if (!address) return;
-        UI.toast('Locating on map…', 'info');
+        UI.toast('Localizando no mapa…', 'info');
         fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=1`,
-            { headers: { 'Accept-Language': 'en', 'User-Agent': 'Lending-Pro-Freeware/1.0' } })
+            { headers: { 'Accept-Language': 'pt-BR', 'User-Agent': 'Prazo-Certo/1.0' } })
             .then(r => r.json())
             .then(results => {
                 if (results.length) {

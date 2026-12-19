@@ -1,6 +1,6 @@
 /**
- * Prazo Certo — Settings Page
- * Company settings with logo, loan defaults, export, backup, and Google Drive sync.
+ * Prazo Certo — Página de ajustes
+ * Dados da empresa com logotipo, padrões do contrato, exportação, backup e sincronização com o Google Drive.
  */
 const SettingsPage = {
     async render() {
@@ -14,6 +14,8 @@ const SettingsPage = {
         const driveSetup = restrictedDemo ? false : await App.api('is_drive_setup');
         const profiles = restrictedDemo ? [] : await App.api('get_profiles');
         const collectors = restrictedDemo ? [] : await App.api('get_collectors', false);
+        const collectionTemplates = await App.api('get_collection_templates');
+        this.collectionTemplates = collectionTemplates || [];
         this.collectors = collectors;
         const activeProfile = profiles.find(p => p.is_active) || profiles[0] || {};
 
@@ -21,18 +23,18 @@ const SettingsPage = {
             <div class="max-w-3xl mx-auto space-y-6">
 
                 ${!restrictedDemo ? `
-                <!-- ═══ Profiles ═══ -->
+                <!-- ═══ Perfis ═══ -->
                 <div class="glass-card p-6">
                     <div class="flex items-center justify-between mb-4">
                         <h3 class="text-base font-semibold flex items-center gap-2" style="color:var(--text-primary)">
-                            <i data-lucide="users-round" class="w-4 h-4" style="color:var(--accent)"></i> Profiles
+                            <i data-lucide="users-round" class="w-4 h-4" style="color:var(--accent)"></i> Perfis
                         </h3>
                         <button onclick="SettingsPage.showCreateProfileModal()" class="btn btn-primary btn-sm">
                             <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo perfil
                         </button>
                     </div>
 
-                    <!-- Perfil ativo badge -->
+                    <!-- Selo do perfil ativo -->
                     <div class="flex items-center gap-3 mb-4 px-4 py-3 rounded-xl" style="background:var(--surface-2); border:0.5px solid var(--surface-1);">
                         <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
                              style="background:${activeProfile.color || 'var(--accent)'}20;">
@@ -40,13 +42,13 @@ const SettingsPage = {
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-sm font-semibold truncate" style="color:var(--text-primary)">${activeProfile.name}</p>
-                            <p class="text-xs" style="color:var(--text-tertiary)">${activeProfile.description || 'Perfil ativo'} · ${activeProfile.client_count || 0} clients · ${activeProfile.loan_count || 0} loans</p>
+                            <p class="text-xs" style="color:var(--text-tertiary)">${activeProfile.description || 'Perfil ativo'} · ${activeProfile.client_count || 0} clientes · ${activeProfile.loan_count || 0} contratos</p>
                         </div>
                         <span class="text-[10px] px-2 py-0.5 rounded-full font-bold tracking-wider"
-                              style="background:rgba(52,199,89,0.12); color:#1A8F3A;">ACTIVE</span>
+                              style="background:rgba(52,199,89,0.12); color:#1A8F3A;">ATIVO</span>
                     </div>
 
-                    <!-- Profile list -->
+                    <!-- Lista de perfis -->
                     <div class="rounded-xl overflow-hidden" style="border:0.5px solid var(--surface-2);" id="profiles-list">
                         ${profiles.map((p, i) => `
                             <div class="flex items-center gap-3 px-4 py-3 ${i < profiles.length - 1 ? '' : ''}"
@@ -55,7 +57,7 @@ const SettingsPage = {
                                 <div class="flex-1 min-w-0">
                                     <p class="text-sm font-medium truncate" style="color:var(--text-primary)">${p.name}</p>
                                     <p class="text-[11px]" style="color:var(--text-tertiary)">
-                                        ${p.client_count || 0} clients · ${p.loan_count || 0} loans · ${p.size ? (p.size / 1024).toFixed(0) + ' KB' : '—'}
+                                        ${p.client_count || 0} clientes · ${p.loan_count || 0} contratos · ${p.size ? (p.size / 1024).toFixed(0) + ' KB' : '—'}
                                     </p>
                                 </div>
                                 <div class="flex items-center gap-1.5">
@@ -64,14 +66,14 @@ const SettingsPage = {
                                               style="background:rgba(52,199,89,0.12); color:#1A8F3A;">✓</span>
                                     ` : `
                                         <button onclick="SettingsPage.switchProfile('${p.id}')" class="btn btn-ghost btn-sm text-xs" title="Trocar para este perfil">
-                                            <i data-lucide="arrow-right-left" class="w-3 h-3"></i> Switch
+                                            <i data-lucide="arrow-right-left" class="w-3 h-3"></i> Trocar
                                         </button>
                                     `}
-                                    <button onclick="SettingsPage.showEditProfileModal('${p.id}')" class="btn btn-icon btn-ghost btn-sm" title="Edit">
+                                    <button onclick="SettingsPage.showEditProfileModal('${p.id}')" class="btn btn-icon btn-ghost btn-sm" title="Editar">
                                         <i data-lucide="pencil" class="w-3 h-3" style="color:var(--text-tertiary)"></i>
                                     </button>
                                     ${p.id !== 'default' ? `
-                                        <button onclick="SettingsPage.deleteProfile('${p.id}', '${p.name.replace(/'/g, "\\'")}')" class="btn btn-icon btn-ghost btn-sm" title="Delete">
+                                        <button onclick="SettingsPage.deleteProfile('${p.id}', '${p.name.replace(/'/g, "\\'")}')" class="btn btn-icon btn-ghost btn-sm" title="Excluir">
                                             <i data-lucide="trash-2" class="w-3 h-3" style="color:var(--apple-red)"></i>
                                         </button>
                                     ` : ''}
@@ -80,10 +82,10 @@ const SettingsPage = {
                         `).join('')}
                     </div>
 
-                    <!-- Security & Reset -->
+                    <!-- Segurança e zerar perfil -->
                     <div class="mt-4 pt-3 space-y-3" style="border-top:0.5px solid var(--surface-2);">
 
-                        <!-- Password toggle row -->
+                        <!-- Linha da senha -->
                         <div class="rounded-xl overflow-hidden" style="border:0.5px solid var(--surface-2);">
                             <div class="flex items-center justify-between px-4 py-3" style="background:var(--surface-0);">
                                 <div class="flex items-center gap-3">
@@ -97,7 +99,7 @@ const SettingsPage = {
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <button onclick="SettingsPage.showPasswordSetup()" class="btn btn-ghost btn-sm" title="Configure password"
+                                    <button onclick="SettingsPage.showPasswordSetup()" class="btn btn-ghost btn-sm" title="Configurar a senha"
                                             id="password-config-btn" style="display:none">
                                         <i data-lucide="settings" class="w-3.5 h-3.5" style="color:var(--accent)"></i>
                                     </button>
@@ -127,7 +129,7 @@ const SettingsPage = {
                             </div>
                         </div>
 
-                        <!-- Reset button -->
+                        <!-- Botão de zerar -->
                         <button onclick="SettingsPage.resetProfileData()" class="btn btn-sm flex items-center gap-1.5"
                                 style="background:rgba(255,59,48,0.08); color:var(--apple-red); border:1px solid rgba(255,59,48,0.2);">
                             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
@@ -145,7 +147,7 @@ const SettingsPage = {
                         <i data-lucide="building-2" class="w-5 h-5 text-blue-500"></i> Dados da empresa
                     </h3>
                     <form id="company-form" onsubmit="SettingsPage.saveCompany(event)" class="space-y-4">
-                        <!-- Logo Upload -->
+                        <!-- Envio do logotipo -->
                         <div class="flex items-start gap-5 p-4 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
                             ${(() => {
                 const sz = localStorage.getItem('ph-logo-size') || 'M';
@@ -166,16 +168,16 @@ const SettingsPage = {
                             <div class="min-w-0 flex-1">
                                 <p class="font-semibold text-sm text-gray-700 dark:text-slate-300 mb-1">Logotipo</p>
                                 <p class="text-xs text-gray-400 dark:text-slate-500 mb-3">Use uma imagem quadrada. Aparece na barra e nos PDFs.</p>
-                                <!-- Size picker -->
+                                <!-- Escolha do tamanho -->
                                 <div class="flex items-center gap-2 mb-3">
-                                    <span class="text-xs text-gray-500 dark:text-slate-400 font-medium">Size:</span>
+                                    <span class="text-xs text-gray-500 dark:text-slate-400 font-medium">Tamanho:</span>
                                     ${['S', 'M', 'L'].map(s => `
                                         <button type="button" id="logo-size-${s}"
                                             onclick="SettingsPage.setLogoSize('${s}')"
                                             class="w-7 h-7 rounded-lg text-xs font-bold transition border-2
                                                 ${(localStorage.getItem('ph-logo-size') || 'M') === s
                     ? 'bg-blue-500 text-white border-blue-500'
-                    : 'bg-white dark:bg-slate-800 text-gray-500 border-gray-200 dark:border-slate-600 hover:border-blue-400'}">${s}</button>
+                    : 'bg-white dark:bg-slate-800 text-gray-500 border-gray-200 dark:border-slate-600 hover:border-blue-400'}">${{ S: 'P', M: 'M', L: 'G' }[s]}</button>
                                     `).join('')}
                                 </div>
                                 <input type="file" id="logo-input" class="hidden" accept="image/*" onchange="SettingsPage.uploadLogo(event)">
@@ -198,7 +200,7 @@ const SettingsPage = {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">E-mail / contato</label>
-                                <input name="company_contact" class="input" placeholder="info@lending.com" value="${settings.company_contact || ''}">
+                                <input name="company_contact" class="input" placeholder="E-mail da loja" value="${settings.company_contact || ''}">
                             </div>
                             <div>
                                 <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Moeda</label>
@@ -240,14 +242,14 @@ const SettingsPage = {
                             <div>
                                 <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Tipo de juros</label>
                                 <select name="default_interest_type" class="input select">
-                                    <option value="fixed" ${settings.default_interest_type === 'fixed' ? 'selected' : ''}>Fixed</option>
-                                    <option value="declining" ${settings.default_interest_type === 'declining' ? 'selected' : ''}>Declining</option>
+                                    <option value="fixed" ${settings.default_interest_type === 'fixed' ? 'selected' : ''}>Fixa</option>
+                                    <option value="declining" ${settings.default_interest_type === 'declining' ? 'selected' : ''}>Saldo decrescente</option>
                                 </select>
                             </div>
                             <div>
                                 <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Tipo de comissão</label>
                                 <select name="commission_type" class="input select" onchange="SettingsPage.toggleCommissionField(this.value)">
-                                    <option value="percentage" ${(settings.commission_type || 'percentage') === 'percentage' ? 'selected' : ''}>% of Principal</option>
+                                    <option value="percentage" ${(settings.commission_type || 'percentage') === 'percentage' ? 'selected' : ''}>% do principal</option>
                                     <option value="fixed_amount" ${settings.commission_type === 'fixed_amount' ? 'selected' : ''}>Valor fixo (${UI.currencyCode()})</option>
                                 </select>
                             </div>
@@ -274,7 +276,7 @@ const SettingsPage = {
                                     </div>
                                     <div>
                                         <p class="text-sm font-semibold text-gray-800 dark:text-white">Bônus de indicação (${UI.currencyCode()})</p>
-                                        <p class="text-xs text-gray-400 dark:text-slate-500">Bonus given to a client who refers a new borrower</p>
+                                        <p class="text-xs text-gray-400 dark:text-slate-500">Bônus pago ao cliente que indica um novo tomador</p>
                                     </div>
                                 </div>
                                 <label class="apple-toggle">
@@ -300,15 +302,15 @@ const SettingsPage = {
                                     <div>
                                         <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Quando pagar o bônus</label>
                                         <select name="referral_bonus_trigger" class="input select">
-                                            <option value="on_loan_creation" ${(settings.referral_bonus_trigger || 'on_loan_creation') === 'on_loan_creation' ? 'selected' : ''}>When new loan is created</option>
-                                            <option value="on_first_payment" ${settings.referral_bonus_trigger === 'on_first_payment' ? 'selected' : ''}>After 1st payment of new loan</option>
-                                            <option value="on_loan_completion" ${settings.referral_bonus_trigger === 'on_loan_completion' ? 'selected' : ''}>When new loan is fully paid</option>
+                                            <option value="on_loan_creation" ${(settings.referral_bonus_trigger || 'on_loan_creation') === 'on_loan_creation' ? 'selected' : ''}>Quando o novo contrato é criado</option>
+                                            <option value="on_first_payment" ${settings.referral_bonus_trigger === 'on_first_payment' ? 'selected' : ''}>Depois do 1º pagamento do novo contrato</option>
+                                            <option value="on_loan_completion" ${settings.referral_bonus_trigger === 'on_loan_completion' ? 'selected' : ''}>Quando o novo contrato é quitado</option>
                                         </select>
                                     </div>
                                 </div>
                                 <div class="p-2.5 rounded-lg bg-amber-100/60 dark:bg-amber-900/20 text-xs text-amber-700 dark:text-amber-300">
                                     <i data-lucide="info" class="w-3.5 h-3.5 inline mr-1"></i>
-                                    The referral commission system records this bonus in the <strong>Commissions</strong> tab automatically when the trigger condition is met.
+                                    O sistema de comissões de indicação registra esse bônus na aba <strong>Comissões</strong> automaticamente quando a condição escolhida acontece.
                                 </div>
                             </div>
                         </div>
@@ -319,10 +321,10 @@ const SettingsPage = {
                                 <label class="apple-toggle"><input type="checkbox" name="auto_penalty_enabled" ${settings.auto_penalty_enabled === 'true' ? 'checked' : ''}><div class="apple-toggle-track"></div></label>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                <div><label class="text-xs mb-1 block">Calculation</label><select name="auto_penalty_type" class="input select"><option value="fixed" ${settings.auto_penalty_type !== 'percentage' ? 'selected' : ''}>Fixed amount</option><option value="percentage" ${settings.auto_penalty_type === 'percentage' ? 'selected' : ''}>% of unpaid installment</option></select></div>
-                                <div><label class="text-xs mb-1 block">Rate / Amount</label><input name="auto_penalty_rate" type="number" min="0" step="0.01" class="input" value="${settings.auto_penalty_rate || '0'}"></div>
-                                <div><label class="text-xs mb-1 block">Grace Days</label><input name="auto_penalty_grace_days" type="number" min="0" max="365" class="input" value="${settings.auto_penalty_grace_days || '3'}"></div>
-                                <div><label class="text-xs mb-1 block">Max % of Principal</label><input name="auto_penalty_max_pct" type="number" min="0" step="0.01" class="input" value="${settings.auto_penalty_max_pct || '0'}" title="0 means no cap"></div>
+                                <div><label class="text-xs mb-1 block">Cálculo</label><select name="auto_penalty_type" class="input select"><option value="fixed" ${settings.auto_penalty_type !== 'percentage' ? 'selected' : ''}>Valor fixo</option><option value="percentage" ${settings.auto_penalty_type === 'percentage' ? 'selected' : ''}>% da parcela em aberto</option></select></div>
+                                <div><label class="text-xs mb-1 block">Taxa / Valor</label><input name="auto_penalty_rate" type="number" min="0" step="0.01" class="input" value="${settings.auto_penalty_rate || '0'}"></div>
+                                <div><label class="text-xs mb-1 block">Dias de carência</label><input name="auto_penalty_grace_days" type="number" min="0" max="365" class="input" value="${settings.auto_penalty_grace_days || '3'}"></div>
+                                <div><label class="text-xs mb-1 block">Teto (% do principal)</label><input name="auto_penalty_max_pct" type="number" min="0" step="0.01" class="input" value="${settings.auto_penalty_max_pct || '0'}" title="0 significa sem teto"></div>
                             </div>
                         </div>
 
@@ -335,19 +337,19 @@ const SettingsPage = {
                     <div class="space-y-2">${collectors.length ? collectors.map(c => `<div class="flex items-center justify-between p-3 rounded-xl" style="background:var(--surface-2);"><div><p class="font-semibold text-sm">${c.name}${!c.active ? ' <span class="text-xs text-gray-400">(inativo)</span>' : ''}</p><p class="text-xs text-gray-400">${c.contact || 'Sem telefone'}</p></div><button onclick="SettingsPage.showCollectorFormById(${c.id})" class="btn btn-ghost btn-sm"><i data-lucide="edit-2" class="w-4 h-4"></i></button></div>`).join('') : '<p class="text-sm text-center text-gray-400 py-4">Nenhum cobrador cadastrado</p>'}</div>
                 </div>` : ''}
 
-                <!-- SMS Configuration -->
-                <div class="glass-card p-6">
-                    <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-1 flex items-center gap-2">
-                        <i data-lucide="message-square" class="w-5 h-5 text-green-500"></i> SMS e alertas
-                    </h3>
-                    <p class="text-sm text-gray-500 dark:text-slate-400 mb-4">
-                        Configure automatic SMS sending to overdue clients.
-                        Uses the <strong>iPhone connected to the Mac</strong> (Apple Continuity) or an <strong>SMS API</strong>.
+                <!-- SMS legado: recolhido; a cobrança oficial é pelo WhatsApp -->
+                <details class="glass-card p-6">
+                    <summary class="text-base font-bold text-gray-800 dark:text-white cursor-pointer">
+                        SMS (legado — não usado)
+                    </summary>
+                    <p class="text-sm text-gray-500 dark:text-slate-400 mb-4 mt-2">
+                        Canal antigo, mantido só para compatibilidade. A cobrança
+                        da loja é pelo <strong>WhatsApp</strong> (seção WhatsApp e Pix abaixo).
                     </p>
 
-                    <!-- Provider tabs -->
+                    <!-- Provedores -->
                     <div class="rounded-xl overflow-hidden mb-4" style="border: 0.5px solid var(--surface-2);">
-                        <!-- iPhone (no config needed) -->
+                        <!-- iPhone (sem configuração) -->
                         <div class="flex items-center gap-3 px-4 py-3" style="background:var(--surface-0); border-bottom: 0.5px solid var(--surface-2);">
                             <div class="w-8 h-8 rounded-lg flex items-center justify-center"
                                  style="background:#17845b;">
@@ -355,13 +357,13 @@ const SettingsPage = {
                             </div>
                             <div class="flex-1">
                                 <p class="text-sm font-medium" style="color:var(--text-primary)">iPhone (Apple Continuity)</p>
-                                <p class="text-xs" style="color:var(--text-tertiary)">Opens Messages.app with a pre-filled message. Requires iPhone + Mac on the same Apple ID with SMS Relay enabled.</p>
+                                <p class="text-xs" style="color:var(--text-tertiary)">Abre o app Mensagens com a mensagem já preenchida. Precisa de iPhone e Mac na mesma conta Apple, com o retransmissor de SMS ativado.</p>
                             </div>
                             <span class="text-xs px-2 py-1 rounded-full font-semibold"
-                                  style="background: rgba(52,199,89,0.12); color: #1A8F3A;">No setup needed</span>
+                                  style="background: rgba(52,199,89,0.12); color: #1A8F3A;">Sem configuração</span>
                         </div>
 
-                        <!-- API config -->
+                        <!-- Configuração da API -->
                         <div class="px-4 py-3" style="background:var(--surface-0);">
                             <div class="flex items-center gap-3 mb-3">
                                 <div class="w-8 h-8 rounded-lg flex items-center justify-center"
@@ -370,46 +372,46 @@ const SettingsPage = {
                                 </div>
                                 <div>
                                     <p class="text-sm font-medium" style="color:var(--text-primary)">SMS API (Semaphore / Twilio)</p>
-                                    <p class="text-xs" style="color:var(--text-tertiary)">Direct send without manual steps. Requires an account with the provider.</p>
+                                    <p class="text-xs" style="color:var(--text-tertiary)">Envio direto, sem passos manuais. Precisa de conta no provedor.</p>
                                 </div>
                             </div>
                             <form id="sms-api-form" onsubmit="SettingsPage.saveSmsConfig(event)" class="space-y-3">
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
-                                        <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Provider</label>
+                                        <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Provedor</label>
                                         <select name="sms_provider" class="input select" onchange="SettingsPage.toggleSmsProviderFields(this.value)">
                                             <option value="semaphore" ${(settings.sms_provider || 'semaphore') === 'semaphore' ? 'selected' : ''}>
-                                                Semaphore (Philippines)
+                                                Semaphore (Filipinas)
                                             </option>
                                             <option value="twilio" ${settings.sms_provider === 'twilio' ? 'selected' : ''}>
-                                                Twilio (International)
+                                                Twilio (Internacional)
                                             </option>
                                         </select>
                                     </div>
                                     <div>
-                                        <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Sender ID / Sender Name</label>
-                                        <input name="sms_sender_id" class="input" placeholder="LENDING" value="${settings.sms_sender_id || ''}">
+                                        <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Identificação / Nome do remetente</label>
+                                        <input name="sms_sender_id" class="input" placeholder="SUA LOJA" value="${settings.sms_sender_id || ''}">
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">API Key</label>
-                                    <input name="sms_api_key" type="password" class="input font-mono" placeholder="Your API key" value="${settings.sms_api_key || ''}">
+                                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Chave de API</label>
+                                    <input name="sms_api_key" type="password" class="input font-mono" placeholder="Sua chave de API" value="${settings.sms_api_key || ''}">
                                 </div>
                                 <div id="twilio-fields" class="${settings.sms_provider === 'twilio' ? '' : 'hidden'} space-y-3">
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div>
-                                            <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Account SID (Twilio)</label>
+                                            <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">SID da conta (Twilio)</label>
                                             <input name="sms_account_sid" class="input font-mono text-xs" placeholder="ACxxxxxxxx" value="${settings.sms_account_sid || ''}">
                                         </div>
                                         <div>
-                                            <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">From Number (Twilio)</label>
-                                            <input name="sms_from_number" class="input font-mono" placeholder="+1XXXXXXXXXX" value="${settings.sms_from_number || ''}">
+                                            <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Número de origem (Twilio)</label>
+                                            <input name="sms_from_number" class="input font-mono" placeholder="+55 85 9XXXX-XXXX" value="${settings.sms_from_number || ''}">
                                         </div>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-3 pt-1">
                                     <button type="submit" class="btn btn-primary btn-sm">
-                                        <i data-lucide="save" class="w-3.5 h-3.5"></i> Save SMS API
+                                        <i data-lucide="save" class="w-3.5 h-3.5"></i> Salvar API de SMS
                                     </button>
                                     <a href="https://semaphore.co" target="_blank"
                                        class="text-xs text-blue-500 hover:underline">Semaphore →</a>
@@ -420,19 +422,19 @@ const SettingsPage = {
                         </div>
                     </div>
 
-                    <!-- SMS Templates -->
+                    <!-- Modelos de mensagem SMS -->
                     <div>
                         <div class="flex items-center justify-between mb-3">
                             <p class="text-sm font-semibold" style="color:var(--text-primary)">
                                 <i data-lucide="file-text" class="w-4 h-4 inline-block mr-1 opacity-60"></i>
-                                Message Templates
+                                Modelos de mensagem
                             </p>
                             <button onclick="SettingsPage.addSmsTemplate()" class="btn btn-ghost btn-sm">
-                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar
                             </button>
                         </div>
                         <p class="text-xs mb-3" style="color:var(--text-tertiary)">
-                            Available variables:
+                            Variáveis disponíveis:
                             <code class="px-1 rounded" style="background:var(--surface-2)">{name}</code>
                             <code class="px-1 rounded" style="background:var(--surface-2)">{amount}</code>
                             <code class="px-1 rounded" style="background:var(--surface-2)">{date}</code>
@@ -444,23 +446,23 @@ const SettingsPage = {
                             ${await SettingsPage._renderTemplates()}
                         </div>
                     </div>
-                </div>
+                </details>
 
-                <!-- Export -->
+                <!-- Exportação -->
                 <div class="glass-card p-6">
                     <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-2 flex items-center gap-2">
                         <i data-lucide="download" class="w-5 h-5 text-green-500"></i> Exportar dados
                     </h3>
-                    <p class="text-sm text-gray-500 dark:text-slate-400 mb-4">Choose which data to export. Always includes a Summary sheet with KPIs.</p>
+                    <p class="text-sm text-gray-500 dark:text-slate-400 mb-4">Escolha quais dados exportar. Sempre inclui uma aba de resumo com os indicadores.</p>
                     <div class="flex flex-wrap gap-3">
                         <button onclick="SettingsPage.showExportModal()" class="btn btn-success">
-                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Choose & Export (.xlsx)
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Escolher e exportar (.xlsx)
                         </button>
-                        <button onclick="App.api('open_excel_dir')" class="btn btn-ghost" title="Open exports folder in Finder">
-                            <i data-lucide="folder-open" class="w-4 h-4"></i> Open Exports Folder
+                        <button onclick="App.api('open_excel_dir')" class="btn btn-ghost" title="Abrir a pasta de exportações">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i> Abrir pasta de exportações
                         </button>
-                        <button onclick="App.api('open_pdf_dir')" class="btn btn-ghost" title="Open PDFs folder in Finder">
-                            <i data-lucide="folder-open" class="w-4 h-4"></i> Open PDF Folder
+                        <button onclick="App.api('open_pdf_dir')" class="btn btn-ghost" title="Abrir a pasta de PDFs">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i> Abrir pasta de PDFs
                         </button>
                     </div>
                 </div>
@@ -469,63 +471,63 @@ const SettingsPage = {
                 <!-- Backup -->
                 <div class="glass-card p-6">
                     <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
-                        <i data-lucide="hard-drive" class="w-5 h-5 text-amber-500"></i> Backup & Sync
+                        <i data-lucide="hard-drive" class="w-5 h-5 text-amber-500"></i> Backup e sincronização
                     </h3>
                     
                     <div class="flex items-center gap-4 mb-4 p-3 rounded-xl ${backupInfo.online ? 'bg-green-50 dark:bg-green-900/10' : 'bg-amber-50 dark:bg-amber-900/10'}">
                         <div class="w-3 h-3 rounded-full ${backupInfo.online ? 'bg-green-500 animate-pulse' : 'bg-amber-500'}"></div>
                         <span class="text-sm font-medium ${backupInfo.online ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-400'}">
-                            ${backupInfo.online ? 'Online — Cloud sync available' : 'Offline — Local backup only'}
+                            ${backupInfo.online ? 'Online — sincronização na nuvem disponível' : 'Offline — só backup local'}
                         </span>
                     </div>
 
                     ${backupInfo.last_backup ? `
-                        <p class="text-xs text-gray-400 dark:text-slate-500 mb-4">Last backup: ${backupInfo.last_backup}</p>
+                        <p class="text-xs text-gray-400 dark:text-slate-500 mb-4">Último backup: ${backupInfo.last_backup}</p>
                     ` : ''}
 
                     <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                         <button onclick="SettingsPage.backupLocal()" class="btn btn-primary">
-                            <i data-lucide="save" class="w-4 h-4"></i> Local Backup
+                            <i data-lucide="save" class="w-4 h-4"></i> Backup local
                         </button>
                         <button onclick="SettingsPage.syncDrive()" class="btn ${driveSetup ? 'btn-success' : 'btn-ghost'}">
-                            <i data-lucide="cloud-upload" class="w-4 h-4"></i> Sync to Drive
+                            <i data-lucide="cloud-upload" class="w-4 h-4"></i> Sincronizar com o Drive
                         </button>
-                        <button onclick="SettingsPage.showRestoreModal()" class="btn btn-ghost" ${backups.length === 0 ? 'disabled title="No backup available"' : ''}>
-                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Restore
+                        <button onclick="SettingsPage.showRestoreModal()" class="btn btn-ghost" ${backups.length === 0 ? 'disabled title="Nenhum backup disponível"' : ''}>
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Restaurar
                         </button>
                         <button onclick="SettingsPage.openDrive()" class="btn btn-ghost">
-                            <i data-lucide="external-link" class="w-4 h-4"></i> ${driveSetup ? 'Open Drive' : 'Setup Drive'}
+                            <i data-lucide="external-link" class="w-4 h-4"></i> ${driveSetup ? 'Abrir o Drive' : 'Configurar o Drive'}
                         </button>
                     </div>
 
                     <p class="text-xs text-gray-400 dark:text-slate-500 mt-3">
-                        Local backup creates 3 copies: .db (SQLite), .xlsx (Excel), .json (Raw Data)
+                        O backup local cria 3 cópias: .db (SQLite), .xlsx (Excel) e .json (dados brutos)
                     </p>
                     ${!driveSetup ? `
                         <div class="mt-3 p-3 bg-blue-50 dark:bg-blue-900/10 rounded-xl flex items-start gap-3">
                             <i data-lucide="info" class="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5"></i>
                             <div>
                                 <p class="text-xs text-blue-600 dark:text-blue-400">
-                                    <strong>Google Drive Setup:</strong> Place your <code class="bg-blue-100 dark:bg-blue-800/30 px-1 rounded">google_credentials.json</code> file in the app data folder to enable cloud sync.
+                                    <strong>Configuração do Google Drive:</strong> coloque o arquivo <code class="bg-blue-100 dark:bg-blue-800/30 px-1 rounded">google_credentials.json</code> na pasta de dados do app para ativar a sincronização na nuvem.
                                 </p>
                                 <button onclick="App.api('open_data_dir')" class="mt-2 btn btn-ghost btn-sm text-blue-600 dark:text-blue-400">
-                                    <i data-lucide="folder-open" class="w-3 h-3"></i> Open Data Folder
+                                    <i data-lucide="folder-open" class="w-3 h-3"></i> Abrir pasta de dados
                                 </button>
                             </div>
                         </div>
                     ` : ''}
                 </div>` : ''}
 
-                <!-- Appearance / Color Themes — Apple style -->
+                <!-- Aparência / Temas de cor — estilo Apple -->
                 <div class="glass-card p-6">
                     <h3 class="text-base font-semibold flex items-center gap-2 mb-5" style="color:var(--text-primary)">
-                        <i data-lucide="paintbrush-2" class="w-4 h-4" style="color:var(--accent)"></i> Appearance
+                        <i data-lucide="paintbrush-2" class="w-4 h-4" style="color:var(--accent)"></i> Aparência
                     </h3>
 
-                    <!-- Settings rows — Apple list style -->
+                    <!-- Linhas de ajustes — lista estilo Apple -->
                     <div class="rounded-xl overflow-hidden" style="border: 0.5px solid var(--surface-2);">
 
-                        <!-- Dark / Light mode row -->
+                        <!-- Linha do modo escuro/claro -->
                         <div class="flex items-center justify-between px-4 py-3" style="background:var(--surface-0); border-bottom: 0.5px solid var(--surface-2);">
                             <div class="flex items-center gap-3">
                                 <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:#52606d;">
@@ -533,7 +535,7 @@ const SettingsPage = {
                                 </div>
                                 <div>
                                     <p class="text-sm font-medium" style="color:var(--text-primary)">Modo escuro</p>
-                                    <p class="text-xs" style="color:var(--text-tertiary)">Toggle interface appearance</p>
+                                    <p class="text-xs" style="color:var(--text-tertiary)">Alterna a aparência da interface</p>
                                 </div>
                             </div>
                             <label class="apple-toggle">
@@ -542,19 +544,19 @@ const SettingsPage = {
                             </label>
                         </div>
 
-                        <!-- UI Sounds row -->
+                        <!-- Linha dos sons da interface -->
                         <div class="flex items-center justify-between px-4 py-3" style="background:var(--surface-0);">
                             <div class="flex items-center gap-3">
                                 <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:var(--accent);">
                                     <i data-lucide="volume-2" class="w-4 h-4 text-white"></i>
                                 </div>
                                 <div>
-                                    <p class="text-sm font-medium" style="color:var(--text-primary)">UI Sounds &amp; Effects</p>
-                                    <p class="text-xs" style="color:var(--text-tertiary)">Tactile audio feedback on interactions</p>
+                                    <p class="text-sm font-medium" style="color:var(--text-primary)">Sons e efeitos da interface</p>
+                                    <p class="text-xs" style="color:var(--text-tertiary)">Retorno sonoro ao tocar e clicar</p>
                                 </div>
                             </div>
                             <div class="flex items-center gap-2">
-                                <button onclick="SettingsPage.previewSound()" class="btn btn-ghost btn-sm" title="Play preview">
+                                <button onclick="SettingsPage.previewSound()" class="btn btn-ghost btn-sm" title="Ouvir uma prévia">
                                     <i data-lucide="play-circle" class="w-4 h-4" style="color:var(--accent)"></i>
                                 </button>
                                 <label class="apple-toggle">
@@ -567,16 +569,16 @@ const SettingsPage = {
                         </div>
                     </div>
 
-                    <!-- Accent Color -->
+                    <!-- Cor de destaque -->
                     <div class="mt-5">
-                        <p class="text-xs font-semibold uppercase tracking-wider mb-3" style="color:var(--text-tertiary)">Accent Color</p>
+                        <p class="text-xs font-semibold uppercase tracking-wider mb-3" style="color:var(--text-tertiary)">Cor de destaque</p>
                         <div class="flex items-center gap-3 flex-wrap">
                             ${[
-                { name: 'blue', color: '#007AFF', appleColor: '#007AFF', label: 'Blue' },
-                { name: 'purple', color: '#AF52DE', appleColor: '#AF52DE', label: 'Purple' },
-                { name: 'emerald', color: '#34C759', appleColor: '#34C759', label: 'Green' },
-                { name: 'rose', color: '#FF375F', appleColor: '#FF375F', label: 'Pink' },
-                { name: 'amber', color: '#FF9500', appleColor: '#FF9500', label: 'Orange' },
+                { name: 'blue', color: '#007AFF', appleColor: '#007AFF', label: 'Azul' },
+                { name: 'purple', color: '#AF52DE', appleColor: '#AF52DE', label: 'Roxo' },
+                { name: 'emerald', color: '#34C759', appleColor: '#34C759', label: 'Verde' },
+                { name: 'rose', color: '#FF375F', appleColor: '#FF375F', label: 'Rosa' },
+                { name: 'amber', color: '#FF9500', appleColor: '#FF9500', label: 'Laranja' },
             ].map(t => `
                                 <button class="theme-swatch ${App.currentTheme === t.name ? 'active' : ''}"
                                         data-theme="${t.name}" title="${t.label}"
@@ -587,8 +589,8 @@ const SettingsPage = {
                         </div>
                         <div class="flex flex-wrap gap-2 mt-3">
                             ${[
-                { name: 'blue', label: 'Blue' }, { name: 'purple', label: 'Purple' },
-                { name: 'emerald', label: 'Green' }, { name: 'rose', label: 'Pink' }, { name: 'amber', label: 'Orange' }
+                { name: 'blue', label: 'Azul' }, { name: 'purple', label: 'Roxo' },
+                { name: 'emerald', label: 'Verde' }, { name: 'rose', label: 'Rosa' }, { name: 'amber', label: 'Laranja' }
             ].map(t => `
                                 <button class="btn btn-sm ${App.currentTheme === t.name ? 'btn-primary' : 'btn-ghost'}"
                                         onclick="App.applyColorTheme('${t.name}'); SoundEngine.toggle();">${t.label}</button>
@@ -597,19 +599,85 @@ const SettingsPage = {
                     </div>
                 </div>
 
-                <!-- App Info & Demo Mode -->
+                <!-- ═══ WhatsApp e Pix (cobrança copiar-e-colar) ═══ -->
+                <div class="glass-card p-6">
+                    <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-1 flex items-center gap-2">
+                        <i data-lucide="message-circle" class="w-5 h-5 text-green-500"></i> WhatsApp e Pix
+                    </h3>
+                    <p class="text-xs text-gray-400 dark:text-slate-500 mb-4">
+                        Cobrança pronta para copiar e colar na conversa do cliente, com Pix copia-e-cola
+                        no valor exato da parcela. Sem conexão com o WhatsApp e sem custo por mensagem.
+                    </p>
+                    <form id="whatsapp-pix-form" class="space-y-4" onsubmit="SettingsPage.saveWhatsAppPix(event)">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Chave Pix da loja</label>
+                                <input name="pix_key" class="input" value="${settings.pix_key || ''}"
+                                       placeholder="E-mail, CPF/CNPJ, telefone ou chave aleatória">
+                            </div>
+                            <div>
+                                <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Nome do recebedor Pix</label>
+                                <input name="pix_receiver_name" class="input" value="${settings.pix_receiver_name || ''}"
+                                       placeholder="Nome que aparece no banco do cliente">
+                            </div>
+                            <div>
+                                <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Cidade do recebedor</label>
+                                <input name="pix_city" class="input" value="${settings.pix_city || ''}"
+                                       placeholder="ex.: Fortaleza">
+                            </div>
+                            <div>
+                                <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Limite de mensagens por cliente/semana</label>
+                                <input name="whatsapp_weekly_limit" type="number" min="0" max="30" class="input"
+                                       value="${settings.whatsapp_weekly_limit ?? 3}">
+                                <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">0 = sem limite. Evita cobrar o mesmo cliente demais.</p>
+                            </div>
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="submit" class="btn btn-primary">
+                                <i data-lucide="save" class="w-4 h-4"></i> Salvar WhatsApp e Pix
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="mt-6 pt-5" style="border-top:0.5px solid var(--surface-2);">
+                        <h4 class="font-bold text-gray-800 dark:text-white mb-1">Modelos de mensagem</h4>
+                        <p class="text-xs text-gray-400 dark:text-slate-500 mb-4">
+                            Variáveis disponíveis: {nome}, {loja}, {valor}, {vencimento},
+                            {parcela_atual}/{total_parcelas}, {dias_atraso}, {saldo_restante},
+                            {chave_pix} e {pix_copia_e_cola}. Mantenha o tom respeitoso e a
+                            identificação da loja.
+                        </p>
+                        <div class="space-y-4">
+                            ${(collectionTemplates || []).map(template => `
+                                <div>
+                                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">
+                                        ${template.label}
+                                    </label>
+                                    <textarea id="wa-template-${template.situation}" class="input w-full" rows="3">${template.text}</textarea>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="flex justify-end mt-4">
+                            <button onclick="SettingsPage.saveCollectionTemplates()" class="btn btn-primary">
+                                <i data-lucide="save" class="w-4 h-4"></i> Salvar modelos
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Informações do app e modo demonstração -->
                 <div class="glass-card p-6 border border-gray-100 dark:border-slate-800">
                     <div class="flex items-center justify-between mb-4">
                         <h3 class="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2">
-                            <i data-lucide="info" class="w-5 h-5 text-gray-500"></i> Application Info
+                            <i data-lucide="info" class="w-5 h-5 text-gray-500"></i> Informações do aplicativo
                         </h3>
                         <div class="flex items-center gap-2">
                             ${restrictedDemo ? `
-                            <span class="badge badge-pending">Demo Edition</span>
+                            <span class="badge badge-pending">Edição de demonstração</span>
                             ` : App.isDemoEdition ? `
-                            <span class="badge badge-active">Personal Data</span>
+                            <span class="badge badge-active">Dados pessoais</span>
                             ` : `
-                            <span class="text-sm font-semibold text-gray-600 dark:text-slate-400">Demo Mode</span>
+                            <span class="text-sm font-semibold text-gray-600 dark:text-slate-400">Modo demonstração</span>
                             <label class="relative inline-flex items-center cursor-pointer">
                                 <input type="checkbox" class="sr-only peer" ${App.isDemoMode ? 'checked' : ''} onchange="SettingsPage.toggleDemo(this.checked)">
                                 <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-amber-500"></div>
@@ -619,39 +687,39 @@ const SettingsPage = {
                     </div>
                     ${App.isDemoMode ? `
                     <div class="mb-4 p-3 rounded-xl border" style="background:rgba(255,149,0,0.06); border-color:rgba(255,149,0,0.25);">
-                        <p class="text-xs font-bold mb-2" style="color:#FF9500;">Demo Mode Active — test data only</p>
+                        <p class="text-xs font-bold mb-2" style="color:#FF9500;">Modo demonstração ativo — só dados de teste</p>
                         <div class="flex flex-wrap gap-2">
                             <button onclick="SettingsPage.resetDemoData()"
                                 class="btn btn-sm flex items-center gap-1.5"
                                 style="background:#b7791f; color:white;">
                                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                                Regenerate Demo Data
+                                Recriar dados de demonstração
                             </button>
                             ${restrictedDemo ? `<button onclick="SettingsPage.leaveDemo()"
                                 class="btn btn-sm btn-primary">
-                                Leave Demo
+                                Sair da demonstração
                             </button>` : `<button onclick="SettingsPage.toggleDemo(false)"
                                 class="btn btn-sm btn-ghost">
-                                Disable Demo
+                                Desativar demonstração
                             </button>`}
                         </div>
                     </div>` : ''}
                     <div class="space-y-2 text-sm">
-                        <div class="flex justify-between"><span class="text-gray-500 dark:text-slate-400">Version</span><span class="font-mono">${appInfo.version}</span></div>
+                        <div class="flex justify-between"><span class="text-gray-500 dark:text-slate-400">Versão</span><span class="font-mono">${appInfo.version}</span></div>
                         <div class="flex justify-between items-center">
-                            <span class="text-gray-500 dark:text-slate-400">Data Directory</span>
+                            <span class="text-gray-500 dark:text-slate-400">Pasta de dados</span>
                             <button onclick="App.api('open_data_dir')" class="flex items-center gap-1 text-blue-600 dark:text-blue-400 text-xs hover:underline">
-                                <i data-lucide="folder-open" class="w-3 h-3"></i> Open
+                                <i data-lucide="folder-open" class="w-3 h-3"></i> Abrir
                             </button>
                         </div>
-                        <div class="flex justify-between"><span class="text-gray-500 dark:text-slate-400">Database</span><span class="font-mono text-xs truncate max-w-[200px]">${appInfo.db_path}</span></div>
+                        <div class="flex justify-between"><span class="text-gray-500 dark:text-slate-400">Banco de dados</span><span class="font-mono text-xs truncate max-w-[200px]">${appInfo.db_path}</span></div>
                     </div>
                 </div>
             </div>
         `;
         lucide.createIcons();
 
-        // Init password and startup-login state
+        // Inicializa o estado da senha e do login ao abrir
         if (!restrictedDemo) {
             Promise.all([
                 App.api('is_password_protected'),
@@ -669,7 +737,7 @@ const SettingsPage = {
             });
         }
 
-        // Attach AutoSave
+        // Liga o salvamento automático
         AutoSave.attach(document.getElementById('company-form'), async () => {
             const form = document.getElementById('company-form');
             await App.api('save_settings', {
@@ -706,6 +774,36 @@ const SettingsPage = {
         });
     },
 
+    async saveWhatsAppPix(event) {
+        event.preventDefault();
+        const form = event.target;
+        const result = await App.api('save_settings', {
+            pix_key: form.pix_key.value,
+            pix_receiver_name: form.pix_receiver_name.value,
+            pix_city: form.pix_city.value,
+            whatsapp_weekly_limit: form.whatsapp_weekly_limit.value,
+        });
+        if (result && result.success === false) {
+            UI.toast(result.error || 'Não foi possível salvar.', 'error');
+            return;
+        }
+        UI.toast('WhatsApp e Pix salvos.', 'success');
+    },
+
+    async saveCollectionTemplates() {
+        const templates = (this.collectionTemplates || []).map(template => ({
+            situation: template.situation,
+            text: document.getElementById(`wa-template-${template.situation}`)?.value || '',
+            active: template.active,
+        }));
+        const result = await App.api('save_collection_templates', templates);
+        if (!result || result.success === false) {
+            UI.toast(result?.error || 'Não foi possível salvar os modelos.', 'error');
+            return;
+        }
+        UI.toast('Modelos de mensagem salvos.', 'success');
+    },
+
     leaveDemo() {
         return App.setDemoMode(false);
     },
@@ -716,33 +814,33 @@ const SettingsPage = {
 
     async resetDemoData() {
         UI.confirm(
-            'Regenerate demo data?\n\nAll current demo data will be erased and replaced with new scenarios including overdue clients (4 severity levels).',
+            'Recriar os dados de demonstração?\n\nTodos os dados atuais da demonstração serão apagados e trocados por cenários novos, incluindo clientes em atraso (4 níveis de gravidade).',
             async () => {
-                // Show loading toast
-                UI.toast('Regenerating demo data…', 'info');
+                // Mostra o aviso de carregamento
+                UI.toast('Recriando os dados de demonstração…', 'info');
 
-                // Disable the button while loading
+                // Desativa o botão enquanto carrega
                 const btn = document.querySelector('[onclick="SettingsPage.resetDemoData()"]');
                 if (btn) {
                     btn.disabled = true;
-                    btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> In progress…';
+                    btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Em andamento…';
                     lucide.createIcons({ nodes: [btn] });
                 }
 
                 const result = await App.api('reset_demo_data');
 
                 if (result.success) {
-                    // Refresh the alert badge
+                    // Atualiza o selo de alertas
                     await App.refreshAlertsBadge();
-                    // Navigate to alerts to see the result
-                    UI.toast('Demo data regenerated. 10 overdue clients created.', 'success');
+                    // Vai para os alertas para ver o resultado
+                    UI.toast('Dados de demonstração recriados. 10 clientes em atraso criados.', 'success');
                     SoundEngine.success();
                     setTimeout(() => App.navigate('alerts'), 600);
                 } else {
-                    UI.toast('Error: ' + (result.error || 'Unknown'), 'error');
+                    UI.toast('Erro: ' + (result.error || 'desconhecido'), 'error');
                     if (btn) {
                         btn.disabled = false;
-                        btn.innerHTML = '<i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Regenerate Demo Data';
+                        btn.innerHTML = '<i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Recriar dados de demonstração';
                         lucide.createIcons({ nodes: [btn] });
                     }
                 }
@@ -758,7 +856,7 @@ const SettingsPage = {
     toggleReferralBonus(enabled) {
         const fields = document.getElementById('referral-bonus-fields');
         if (fields) fields.classList.toggle('hidden', !enabled);
-        // Auto-save immediately
+        // Salva automaticamente na hora
         const form = document.getElementById('defaults-form');
         if (form) App.api('save_settings', { referral_bonus_enabled: String(enabled) });
     },
@@ -770,13 +868,13 @@ const SettingsPage = {
         reader.onload = async () => {
             const result = await App.api('save_logo', reader.result);
             if (result.success) {
-                UI.toast('Logo uploaded! It will appear in the sidebar.', 'success');
+                UI.toast('Logotipo enviado! Ele vai aparecer na barra lateral.', 'success');
                 App.loadLogo();
-                // Update preview with object-cover
+                // Atualiza a prévia
                 const container = document.getElementById('logo-preview-container');
                 if (container) container.innerHTML = `<img src="${reader.result}" class="w-full h-full object-cover rounded-2xl">`;
             } else {
-                UI.toast('Logo upload failed: ' + result.error, 'error');
+                UI.toast('Falha ao enviar o logotipo: ' + result.error, 'error');
             }
         };
         reader.readAsDataURL(file);
@@ -796,10 +894,10 @@ const SettingsPage = {
         App.currencyCode = form.currency.value;
         App.language = form.language.value;
         I18n.setLanguage(App.language);
-        // Update sidebar company name immediately
+        // Atualiza o nome da empresa na barra lateral na hora
         const nameEl = document.getElementById('sidebar-company-name');
         if (nameEl) nameEl.textContent = form.company_name.value || App.appName;
-        UI.toast('Company settings saved!', 'success');
+        UI.toast('Dados da empresa salvos!', 'success');
     },
 
     async saveLoanDefaults(e) {
@@ -817,7 +915,7 @@ const SettingsPage = {
             auto_penalty_grace_days: form.auto_penalty_grace_days?.value || '3',
             auto_penalty_max_pct: form.auto_penalty_max_pct?.value || '0'
         });
-        UI.toast('Loan defaults saved!', 'success');
+        UI.toast('Padrões do contrato salvos!', 'success');
     },
 
     showCollectorFormById(id) {
@@ -825,12 +923,12 @@ const SettingsPage = {
     },
 
     showCollectorForm(collector = null) {
-        UI.showModal(collector ? 'Edit Collector' : 'Add Collector', `
+        UI.showModal(collector ? 'Editar cobrador' : 'Adicionar cobrador', `
             <form onsubmit="SettingsPage.saveCollector(event, ${collector?.id || 'null'})" class="space-y-4">
-                <div><label class="text-sm font-medium mb-1 block">Name *</label><input name="name" class="input" required value="${collector?.name || ''}"></div>
-                <div><label class="text-sm font-medium mb-1 block">Contact</label><input name="contact" class="input" value="${collector?.contact || ''}"></div>
-                <div><label class="text-sm font-medium mb-1 block">Notes</label><textarea name="notes" class="input" rows="2">${collector?.notes || ''}</textarea></div>
-                ${collector ? `<label class="flex items-center gap-2 text-sm"><input name="active" type="checkbox" ${collector.active ? 'checked' : ''}> Active collector</label>` : ''}
+                <div><label class="text-sm font-medium mb-1 block">Nome *</label><input name="name" class="input" required value="${collector?.name || ''}"></div>
+                <div><label class="text-sm font-medium mb-1 block">Contato</label><input name="contact" class="input" value="${collector?.contact || ''}"></div>
+                <div><label class="text-sm font-medium mb-1 block">Observações</label><textarea name="notes" class="input" rows="2">${collector?.notes || ''}</textarea></div>
+                ${collector ? `<label class="flex items-center gap-2 text-sm"><input name="active" type="checkbox" ${collector.active ? 'checked' : ''}> Cobrador ativo</label>` : ''}
                 <div class="flex justify-end gap-2"><button type="button" onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button><button class="btn btn-primary">Salvar cobrador</button></div>
             </form>`, { width: 'max-w-md' });
     },
@@ -839,49 +937,49 @@ const SettingsPage = {
         event.preventDefault(); const form = event.target;
         const data = { name: form.name.value, contact: form.contact.value, notes: form.notes.value, active: form.active ? form.active.checked : true };
         const result = id ? await App.api('update_collector', id, data) : await App.api('add_collector', data);
-        if (!result?.success) return UI.toast(result?.error || 'Could not save collector.', 'error');
-        UI.closeModal(); UI.toast('Collector saved.', 'success'); await this.render();
+        if (!result?.success) return UI.toast(result?.error || 'Não foi possível salvar o cobrador.', 'error');
+        UI.closeModal(); UI.toast('Cobrador salvo.', 'success'); await this.render();
     },
 
     async exportExcel() {
-        UI.toast('Generating Excel file…', 'info');
+        UI.toast('Gerando o arquivo Excel…', 'info');
         const result = await App.api('export_excel');
         if (result.success) {
-            UI.toast('Excel exported and opened! ✓', 'success');
+            UI.toast('Excel exportado e aberto! ✓', 'success');
         } else {
-            UI.toast('Export failed: ' + result.error, 'error');
+            UI.toast('Falha na exportação: ' + result.error, 'error');
         }
     },
 
     showExportModal() {
         const allSheets = [
-            { id: 'clients', label: 'Clients', icon: 'users', desc: 'All client profiles (name, contact, income, referrals)' },
-            { id: 'loans', label: 'Loans', icon: 'banknote', desc: 'All loans with principal, interest, remaining balance' },
-            { id: 'payments', label: 'Payments', icon: 'receipt', desc: 'All payment transactions' },
-            { id: 'amortization', label: 'Carnê / amortização', icon: 'calendar-range', desc: 'Monthly schedule for every loan' },
-            { id: 'penalties', label: 'Penalties', icon: 'alert-circle', desc: 'All penalties (pending + resolved)' },
-            { id: 'guarantors', label: 'Guarantors', icon: 'users-round', desc: 'Guarantors, co-makers and signatures' },
-            { id: 'collateral', label: 'Collateral', icon: 'gem', desc: 'Pledged assets and their status' },
-            { id: 'collectors', label: 'Collectors', icon: 'route', desc: 'Collector directory and assignments' },
-            { id: 'commissions', label: 'Commissions', icon: 'gift', desc: 'Referral commission records' },
+            { id: 'clients', label: 'Clientes', icon: 'users', desc: 'Fichas de todos os clientes (nome, contato, renda, indicações)' },
+            { id: 'loans', label: 'Contratos', icon: 'banknote', desc: 'Todos os contratos com principal, juros e saldo restante' },
+            { id: 'payments', label: 'Pagamentos', icon: 'receipt', desc: 'Todas as movimentações de pagamento' },
+            { id: 'amortization', label: 'Carnê / amortização', icon: 'calendar-range', desc: 'Carnê mensal de cada contrato' },
+            { id: 'penalties', label: 'Multas', icon: 'alert-circle', desc: 'Todas as multas (pendentes e resolvidas)' },
+            { id: 'guarantors', label: 'Fiadores', icon: 'users-round', desc: 'Fiadores, avalistas e assinaturas' },
+            { id: 'collateral', label: 'Garantias', icon: 'gem', desc: 'Bens dados em garantia e a situação deles' },
+            { id: 'collectors', label: 'Cobradores', icon: 'route', desc: 'Cadastro de cobradores e contratos atribuídos' },
+            { id: 'commissions', label: 'Comissões', icon: 'gift', desc: 'Registros das comissões de indicação' },
         ];
 
-        UI.showModal('Export to Excel', `
+        UI.showModal('Exportar para Excel', `
             <div class="space-y-5">
-                <!-- Quick presets -->
+                <!-- Atalhos rápidos -->
                 <div>
-                    <p class="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">Quick Presets</p>
+                    <p class="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">Atalhos rápidos</p>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="SettingsPage._selectAllSheets(true)" class="btn btn-outline btn-sm">✓ Select All</button>
-                        <button type="button" onclick="SettingsPage._selectAllSheets(false)" class="btn btn-ghost btn-sm">✕ Deselect All</button>
-                        <button type="button" onclick="SettingsPage._presetFinancial()" class="btn btn-ghost btn-sm"><i data-lucide="banknote" class="w-3.5 h-3.5"></i>Financial Only</button>
-                        <button type="button" onclick="SettingsPage._presetClients()" class="btn btn-ghost btn-sm"><i data-lucide="users" class="w-3.5 h-3.5"></i>Clients Only</button>
+                        <button type="button" onclick="SettingsPage._selectAllSheets(true)" class="btn btn-outline btn-sm">✓ Selecionar tudo</button>
+                        <button type="button" onclick="SettingsPage._selectAllSheets(false)" class="btn btn-ghost btn-sm">✕ Desmarcar tudo</button>
+                        <button type="button" onclick="SettingsPage._presetFinancial()" class="btn btn-ghost btn-sm"><i data-lucide="banknote" class="w-3.5 h-3.5"></i>Só financeiro</button>
+                        <button type="button" onclick="SettingsPage._presetClients()" class="btn btn-ghost btn-sm"><i data-lucide="users" class="w-3.5 h-3.5"></i>Só clientes</button>
                     </div>
                 </div>
 
-                <!-- Sheet checkboxes -->
+                <!-- Caixas das abas -->
                 <div>
-                    <p class="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">Sheets to Include</p>
+                    <p class="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">Abas para incluir</p>
                     <div class="space-y-2">
                         ${allSheets.map(s => `
                             <label class="flex items-start gap-3 p-3 rounded-xl border border-gray-100 dark:border-slate-700/50
@@ -899,26 +997,26 @@ const SettingsPage = {
                     </div>
                 </div>
 
-                <!-- Date filter -->
+                <!-- Filtro de data -->
                 <div>
-                    <p class="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">Date Range Filter <span class="normal-case font-normal text-gray-400">(optional)</span></p>
+                    <p class="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">Filtro por período <span class="normal-case font-normal text-gray-400">(opcional)</span></p>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="text-xs text-gray-500 dark:text-slate-400 mb-1 block">From</label>
+                            <label class="text-xs text-gray-500 dark:text-slate-400 mb-1 block">De</label>
                             <input type="date" id="export-date-from" class="input text-sm">
                         </div>
                         <div>
-                            <label class="text-xs text-gray-500 dark:text-slate-400 mb-1 block">To</label>
+                            <label class="text-xs text-gray-500 dark:text-slate-400 mb-1 block">Até</label>
                             <input type="date" id="export-date-to" class="input text-sm" value="${new Date().toISOString().split('T')[0]}">
                         </div>
                     </div>
-                    <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">Leave blank to export all data regardless of date.</p>
+                    <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">Deixe em branco para exportar tudo, sem filtrar por data.</p>
                 </div>
 
                 <div class="flex gap-3 justify-end pt-2 border-t border-gray-100 dark:border-slate-700/50">
                     <button type="button" onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
                     <button type="button" onclick="SettingsPage.runSelectiveExport()" class="btn btn-success">
-                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Generate Excel
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Gerar Excel
                     </button>
                 </div>
             </div>
@@ -944,18 +1042,18 @@ const SettingsPage = {
     async runSelectiveExport() {
         const sheets = [...document.querySelectorAll('.export-sheet-check:checked')].map(cb => cb.value);
         if (sheets.length === 0) {
-            UI.toast('Please select at least one sheet to export.', 'warning');
+            UI.toast('Selecione pelo menos uma aba para exportar.', 'warning');
             return;
         }
         const dateFrom = document.getElementById('export-date-from').value || null;
         const dateTo = document.getElementById('export-date-to').value || null;
         UI.closeModal();
-        UI.toast(`Generating Excel (${sheets.length} sheet${sheets.length > 1 ? 's' : ''})…`, 'info');
+        UI.toast(`Gerando o Excel (${sheets.length} aba${sheets.length > 1 ? 's' : ''})…`, 'info');
         const result = await App.api('export_excel_selective', sheets, dateFrom, dateTo);
         if (result.success) {
-            UI.toast(`Excel exported and opened! ✓ (${sheets.length} sheet${sheets.length > 1 ? 's' : ''})`, 'success');
+            UI.toast(`Excel exportado e aberto! ✓ (${sheets.length} aba${sheets.length > 1 ? 's' : ''})`, 'success');
         } else {
-            UI.toast('Export failed: ' + result.error, 'error');
+            UI.toast('Falha na exportação: ' + result.error, 'error');
         }
     },
 
@@ -964,12 +1062,12 @@ const SettingsPage = {
         const sizes = { S: 'w-20 h-20', M: 'w-28 h-28', L: 'w-36 h-36' };
         const container = document.getElementById('logo-preview-container');
         if (container) {
-            // Toggle size classes
+            // Troca as classes de tamanho
             container.classList.remove('w-20', 'h-20', 'w-28', 'h-28', 'w-36', 'h-36');
             const [w, h] = sizes[size].split(' ');
             container.classList.add(w, h);
         }
-        // Update button active state
+        // Atualiza o estado ativo dos botões
         ['S', 'M', 'L'].forEach(s => {
             const btn = document.getElementById(`logo-size-${s}`);
             if (!btn) return;
@@ -980,32 +1078,32 @@ const SettingsPage = {
                     'bg-white dark:bg-slate-800 text-gray-500 border-gray-200 dark:border-slate-600 hover:border-blue-400');
             }
         });
-        // Update sidebar logo container size too
+        // Atualiza também o tamanho do logotipo na barra lateral
         App.loadLogo();
     },
 
     async backupLocal() {
-        UI.toast('Creating backup…', 'info');
+        UI.toast('Criando o backup…', 'info');
         const result = await App.api('do_backup_local');
         if (result.success) {
-            UI.toast(`Backup saved! (${result.files.length} files)`, 'success');
+            UI.toast(`Backup salvo! (${result.files.length} arquivos)`, 'success');
         } else {
-            UI.toast('Backup had errors: ' + result.errors.join(', '), 'warning');
+            UI.toast('O backup teve erros: ' + result.errors.join(', '), 'warning');
         }
     },
 
     async showRestoreModal() {
         const backups = await App.api('get_backups_list');
         if (!backups || backups.length === 0) {
-            UI.toast('No local backup available.', 'warning');
+            UI.toast('Nenhum backup local disponível.', 'warning');
             return;
         }
 
-        UI.showModal('Restore Backup', `
+        UI.showModal('Restaurar backup', `
             <div class="space-y-4">
                 <div class="p-3 rounded-xl" style="background:rgba(255,149,0,0.08); border:1px solid rgba(255,149,0,0.22);">
-                    <p class="text-sm font-semibold" style="color:var(--apple-orange)">This replaces the current profile database.</p>
-                    <p class="text-xs mt-1" style="color:var(--text-secondary)">A fresh safety backup is created automatically before restore. Media files are not changed.</p>
+                    <p class="text-sm font-semibold" style="color:var(--apple-orange)">Isso troca o banco de dados do perfil atual.</p>
+                    <p class="text-xs mt-1" style="color:var(--text-secondary)">Um backup de segurança novo é criado automaticamente antes de restaurar. Os arquivos de mídia não são alterados.</p>
                 </div>
                 <div>
                     <label class="text-xs font-medium mb-1.5 block" style="color:var(--text-secondary)">Backup</label>
@@ -1017,16 +1115,16 @@ const SettingsPage = {
                 </div>
                 <div>
                     <label class="text-xs font-medium mb-1.5 block" style="color:var(--text-secondary)">
-                        Type <code style="background:var(--surface-2); padding:2px 6px; border-radius:4px; font-weight:700; color:var(--apple-orange)">RESTORE</code> to confirm
+                        Digite <code style="background:var(--surface-2); padding:2px 6px; border-radius:4px; font-weight:700; color:var(--apple-orange)">RESTORE</code> para confirmar
                     </label>
                     <input id="restore-confirm-input" class="input font-mono text-center text-lg tracking-widest"
-                           placeholder="Type RESTORE here" autocomplete="off" spellcheck="false">
+                           placeholder="Digite RESTORE aqui" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="flex gap-3 justify-end pt-2" style="border-top:0.5px solid var(--surface-2);">
                     <button onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
                     <button id="restore-confirm-btn" disabled onclick="SettingsPage._executeRestore()" class="btn"
                             style="background:var(--apple-orange); color:white; opacity:0.5;">
-                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Restore Backup
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Restaurar backup
                     </button>
                 </div>
             </div>
@@ -1048,48 +1146,48 @@ const SettingsPage = {
         const select = document.getElementById('restore-backup-select');
         const input = document.getElementById('restore-confirm-input');
         if (!select || !input || input.value !== 'RESTORE') {
-            UI.toast('You must type RESTORE para confirmar.', 'warning');
+            UI.toast('Você precisa digitar RESTORE para confirmar.', 'warning');
             return;
         }
 
         UI.closeModal();
-        UI.toast('Restoring backup…', 'info');
+        UI.toast('Restaurando o backup…', 'info');
         const result = await App.api('restore_backup', select.value);
         if (result.success) {
             SoundEngine.success();
-            UI.toast('Backup restored. Reloading dashboard…', 'success');
+            UI.toast('Backup restaurado. Recarregando o painel…', 'success');
             await App.refreshAlertsBadge();
             App.navigate('dashboard');
         } else {
-            UI.toast('Restore failed: ' + (result.error || 'Unknown error'), 'error');
+            UI.toast('Falha ao restaurar: ' + (result.error || 'erro desconhecido'), 'error');
         }
     },
 
     async syncDrive() {
-        UI.toast('Syncing to Google Drive…', 'info');
+        UI.toast('Sincronizando com o Google Drive…', 'info');
         const result = await App.api('do_sync_drive');
         if (result.success) {
-            UI.toast(`Synced to Drive! (${result.uploaded_files.length} files)`, 'success');
+            UI.toast(`Sincronizado com o Drive! (${result.uploaded_files.length} arquivos)`, 'success');
         } else {
-            UI.toast('Drive sync failed: ' + result.error, 'error');
+            UI.toast('Falha na sincronização com o Drive: ' + result.error, 'error');
         }
     },
 
     async openDrive() {
         const result = await App.api('open_drive');
         if (result.success) {
-            UI.toast('Google Drive folder opened in browser', 'success');
+            UI.toast('Pasta do Google Drive aberta no navegador', 'success');
         } else if (result.opened_folder) {
-            UI.toast('Google Drive not set up. Data folder opened — place your credentials.json there.', 'info');
+            UI.toast('Google Drive não configurado. Pasta de dados aberta — coloque o seu credentials.json nela.', 'info');
         } else {
-            UI.toast('Could not open Drive folder', 'warning');
+            UI.toast('Não foi possível abrir a pasta do Drive', 'warning');
         }
     },
 
     toggleSounds(enabled) {
         SoundEngine.setEnabled(enabled);
         SoundEngine.toggle();
-        UI.toast(enabled ? 'UI sounds enabled.' : 'UI sounds disabled.', 'info');
+        UI.toast(enabled ? 'Sons da interface ativados.' : 'Sons da interface desativados.', 'info');
     },
 
     previewSound() {
@@ -1100,7 +1198,7 @@ const SettingsPage = {
         setTimeout(() => { SoundEngine.enabled = prev; }, 600);
     },
 
-    // ─── SMS Config ───────────────────────────────────────────
+    // ─── Configuração de SMS ──────────────────────────────────
     toggleSmsProviderFields(provider) {
         const twilioFields = document.getElementById('twilio-fields');
         if (twilioFields) twilioFields.classList.toggle('hidden', provider !== 'twilio');
@@ -1116,11 +1214,11 @@ const SettingsPage = {
             sms_account_sid: form.sms_account_sid?.value || '',
             sms_from_number: form.sms_from_number?.value || '',
         });
-        UI.toast('SMS API configuration saved.', 'success');
+        UI.toast('Configuração da API de SMS salva.', 'success');
         SoundEngine.save();
     },
 
-    // ─── SMS Templates ────────────────────────────────────────
+    // ─── Modelos de SMS ───────────────────────────────────────
     async _renderTemplates() {
         const templates = await App.api('get_sms_templates');
         this._smsTemplates = templates;
@@ -1129,16 +1227,16 @@ const SettingsPage = {
                  style="background:var(--surface-2); border: 0.5px solid var(--surface-1);">
                 <div class="flex items-center gap-2">
                     <input type="text" class="input flex-1 text-sm font-semibold" value="${t.name}"
-                           id="tpl-name-${i}" placeholder="Template name">
+                           id="tpl-name-${i}" placeholder="Nome do modelo">
                     <button onclick="SettingsPage.deleteSmsTemplate(${i})"
-                        class="btn btn-icon btn-ghost btn-sm" title="Delete">
+                        class="btn btn-icon btn-ghost btn-sm" title="Excluir">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5" style="color:var(--apple-red)"></i>
                     </button>
                 </div>
                 <textarea class="input w-full text-sm font-mono leading-relaxed resize-none" rows="3"
-                          id="tpl-text-${i}" placeholder="Message text…">${t.text}</textarea>
+                          id="tpl-text-${i}" placeholder="Texto da mensagem…">${t.text}</textarea>
                 <button onclick="SettingsPage.saveSmsTemplate(${i})" class="btn btn-primary btn-sm">
-                    <i data-lucide="save" class="w-3.5 h-3.5"></i> Save
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i> Salvar
                 </button>
             </div>
         `).join('');
@@ -1147,7 +1245,7 @@ const SettingsPage = {
     async saveSmsTemplate(index) {
         const name = document.getElementById(`tpl-name-${index}`)?.value?.trim();
         const text = document.getElementById(`tpl-text-${index}`)?.value?.trim();
-        if (!name || !text) { UI.toast('Name and text are required.', 'warning'); return; }
+        if (!name || !text) { UI.toast('Nome e texto são obrigatórios.', 'warning'); return; }
 
         const templates = await App.api('get_sms_templates');
         if (templates[index]) {
@@ -1155,7 +1253,7 @@ const SettingsPage = {
             templates[index].text = text;
         }
         await App.api('save_sms_templates', templates);
-        UI.toast('Template saved.', 'success');
+        UI.toast('Modelo salvo.', 'success');
         SoundEngine.save();
     },
 
@@ -1163,24 +1261,24 @@ const SettingsPage = {
         const templates = await App.api('get_sms_templates');
         templates.push({
             id: 'custom_' + Date.now(),
-            name: 'New Template',
-            text: 'Hello {name}, your payment of {amount} is {days} days overdue. Please contact us. — {company}'
+            name: 'Novo modelo',
+            text: 'Olá {name}, sua parcela de {amount} está com {days} dias de atraso. Por favor, entre em contato. — {company}'
         });
         await App.api('save_sms_templates', templates);
 
-        // Re-render the templates list
+        // Recarrega a lista de modelos
         const list = document.getElementById('sms-templates-list');
         if (list) {
             list.innerHTML = await this._renderTemplates();
             lucide.createIcons();
         }
-        UI.toast('New template added!', 'success');
+        UI.toast('Novo modelo adicionado!', 'success');
     },
 
     async deleteSmsTemplate(index) {
         const templates = await App.api('get_sms_templates');
         if (templates.length <= 1) {
-            UI.toast('Cannot delete the last template.', 'warning');
+            UI.toast('Não é possível excluir o último modelo.', 'warning');
             return;
         }
         templates.splice(index, 1);
@@ -1191,22 +1289,22 @@ const SettingsPage = {
             list.innerHTML = await this._renderTemplates();
             lucide.createIcons();
         }
-        UI.toast('Template deleted.', 'info');
+        UI.toast('Modelo excluído.', 'info');
     },
 
     // ═══════════════════════════════════════════════════════════════
-    // PROFILE MANAGEMENT
+    // GESTÃO DE PERFIS
     // ═══════════════════════════════════════════════════════════════
 
     _profileColors: [
-        { value: '#007AFF', label: 'Blue' },
-        { value: '#AF52DE', label: 'Purple' },
-        { value: '#34C759', label: 'Green' },
-        { value: '#FF375F', label: 'Pink' },
-        { value: '#FF9500', label: 'Orange' },
-        { value: '#5856D6', label: 'Indigo' },
+        { value: '#007AFF', label: 'Azul' },
+        { value: '#AF52DE', label: 'Roxo' },
+        { value: '#34C759', label: 'Verde' },
+        { value: '#FF375F', label: 'Rosa' },
+        { value: '#FF9500', label: 'Laranja' },
+        { value: '#5856D6', label: 'Índigo' },
         { value: '#FF6482', label: 'Coral' },
-        { value: '#30B0C7', label: 'Teal' },
+        { value: '#30B0C7', label: 'Verde-azulado' },
     ],
 
     showCreateProfileModal() {
@@ -1217,31 +1315,31 @@ const SettingsPage = {
             </button>
         `).join('');
 
-        UI.showModal('Create Novo perfil', `
+        UI.showModal('Criar novo perfil', `
             <div class="space-y-4">
                 <div>
-                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Profile Name *</label>
-                    <input id="new-profile-name" class="input" placeholder="e.g. Branch 2, Test, Partner..." autofocus>
+                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Nome do perfil *</label>
+                    <input id="new-profile-name" class="input" placeholder="ex.: Loja 2, Teste, Sócio..." autofocus>
                 </div>
                 <div>
-                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Description</label>
-                    <input id="new-profile-desc" class="input" placeholder="Optional description...">
+                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Descrição</label>
+                    <input id="new-profile-desc" class="input" placeholder="Descrição opcional...">
                 </div>
                 <div>
-                    <label class="text-xs font-medium mb-1.5 block" style="color:var(--text-secondary)">Color</label>
+                    <label class="text-xs font-medium mb-1.5 block" style="color:var(--text-secondary)">Cor</label>
                     <div class="flex items-center gap-2 flex-wrap">${colorPicker}</div>
                     <input type="hidden" id="new-profile-color" value="#007AFF">
                 </div>
                 <div class="flex gap-3 justify-end pt-2" style="border-top:0.5px solid var(--surface-2);">
                     <button onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
                     <button onclick="SettingsPage.createProfile()" class="btn btn-primary">
-                        <i data-lucide="plus" class="w-4 h-4"></i> Create Profile
+                        <i data-lucide="plus" class="w-4 h-4"></i> Criar perfil
                     </button>
                 </div>
             </div>
         `, { width: 'max-w-md' });
         lucide.createIcons();
-        // Auto-select first color
+        // Seleciona a primeira cor automaticamente
         setTimeout(() => {
             const first = document.querySelector('.profile-color-btn');
             if (first) first.style.borderColor = 'white';
@@ -1254,19 +1352,19 @@ const SettingsPage = {
         const color = document.getElementById('new-profile-color')?.value || '#007AFF';
 
         if (!name) {
-            UI.toast('Profile name is required.', 'warning');
+            UI.toast('O nome do perfil é obrigatório.', 'warning');
             return;
         }
 
         UI.closeModal();
-        UI.toast('Creating profile...', 'info');
+        UI.toast('Criando o perfil...', 'info');
         const result = await App.api('create_new_profile', name, desc, color);
         if (result.success) {
             SoundEngine.success();
-            UI.toast(`Profile "${name}" created! ✓`, 'success');
+            UI.toast(`Perfil "${name}" criado! ✓`, 'success');
             App.navigate('settings');
         } else {
-            UI.toast('Error: ' + (result.error || 'Unknown'), 'error');
+            UI.toast('Erro: ' + (result.error || 'desconhecido'), 'error');
         }
     },
 
@@ -1283,25 +1381,25 @@ const SettingsPage = {
             </button>
         `).join('');
 
-        UI.showModal('Editar ficha', `
+        UI.showModal('Editar perfil', `
             <div class="space-y-4">
                 <div>
-                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Profile Name</label>
+                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Nome do perfil</label>
                     <input id="edit-profile-name" class="input" value="${profile.name}">
                 </div>
                 <div>
-                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Description</label>
+                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Descrição</label>
                     <input id="edit-profile-desc" class="input" value="${profile.description || ''}">
                 </div>
                 <div>
-                    <label class="text-xs font-medium mb-1.5 block" style="color:var(--text-secondary)">Color</label>
+                    <label class="text-xs font-medium mb-1.5 block" style="color:var(--text-secondary)">Cor</label>
                     <div class="flex items-center gap-2 flex-wrap">${colorPicker}</div>
                     <input type="hidden" id="edit-profile-color" value="${profile.color || '#007AFF'}">
                 </div>
                 <div class="flex gap-3 justify-end pt-2" style="border-top:0.5px solid var(--surface-2);">
                     <button onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
                     <button onclick="SettingsPage.saveEditProfile('${profileId}')" class="btn btn-primary">
-                        <i data-lucide="save" class="w-4 h-4"></i> Save
+                        <i data-lucide="save" class="w-4 h-4"></i> Salvar
                     </button>
                 </div>
             </div>
@@ -1315,7 +1413,7 @@ const SettingsPage = {
         const color = document.getElementById('edit-profile-color')?.value || '#007AFF';
 
         if (!name) {
-            UI.toast('Profile name is required.', 'warning');
+            UI.toast('O nome do perfil é obrigatório.', 'warning');
             return;
         }
 
@@ -1323,10 +1421,10 @@ const SettingsPage = {
         const result = await App.api('rename_existing_profile', profileId, name, desc, color);
         if (result.success) {
             SoundEngine.save();
-            UI.toast('Profile updated ✓', 'success');
+            UI.toast('Perfil atualizado ✓', 'success');
             App.navigate('settings');
         } else {
-            UI.toast('Error: ' + (result.error || 'Unknown'), 'error');
+            UI.toast('Erro: ' + (result.error || 'desconhecido'), 'error');
         }
     },
 
@@ -1335,81 +1433,81 @@ const SettingsPage = {
         const target = profiles.find(p => p.id === profileId);
         if (!target) return;
 
-        // Password gate
-        const allowed = await this._requirePassword('switch profile');
+        // Verificação de senha
+        const allowed = await this._requirePassword('trocar de perfil');
         if (!allowed) return;
 
         UI.confirm(
-            `Switch to profile "${target.name}"?\n\nThe app will reload with data from this profile.`,
+            `Trocar para o perfil "${target.name}"?\n\nO aplicativo vai recarregar com os dados deste perfil.`,
             async () => {
-                UI.toast('Switching profile...', 'info');
+                UI.toast('Trocando de perfil...', 'info');
                 const result = await App.api('switch_active_profile', profileId);
                 if (result.success) {
                     SoundEngine.success();
                     window.location.reload();
                 } else {
-                    UI.toast('Error: ' + (result.error || 'Unknown'), 'error');
+                    UI.toast('Erro: ' + (result.error || 'desconhecido'), 'error');
                 }
             }
         );
     },
 
     async deleteProfile(profileId, profileName) {
-        // Password gate
-        const allowed = await this._requirePassword('delete profile');
+        // Verificação de senha
+        const allowed = await this._requirePassword('excluir o perfil');
         if (!allowed) return;
 
         UI.confirm(
-            `Delete profile "${profileName}"?\n\nThis will permanently delete its database and all data. This cannot be undone.`,
+            `Excluir o perfil "${profileName}"?\n\nIsso apaga de vez o banco de dados e todos os dados dele. Não tem como desfazer.`,
             async () => {
-                UI.toast('Deleting profile...', 'info');
+                UI.toast('Excluindo o perfil...', 'info');
                 const result = await App.api('delete_existing_profile', profileId);
                 if (result.success) {
                     SoundEngine.success();
-                    UI.toast(`Profile "${profileName}" deleted.`, 'success');
+                    UI.toast(`Perfil "${profileName}" excluído.`, 'success');
                     App.navigate('settings');
                 } else {
-                    UI.toast('Error: ' + (result.error || 'Unknown'), 'error');
+                    UI.toast('Erro: ' + (result.error || 'desconhecido'), 'error');
                 }
             }
         );
     },
 
     async resetProfileData() {
-        // Password gate
-        const allowed = await this._requirePassword('reset profile');
+        // Verificação de senha
+        const allowed = await this._requirePassword('zerar o perfil');
         if (!allowed) return;
 
         const profiles = await App.api('get_profiles');
         const active = profiles.find(p => p.is_active);
-        const name = active ? active.name : 'Current Profile';
+        const name = active ? active.name : 'Perfil atual';
 
-        // Show "type RESET" confirmation modal
-        UI.showModal('Reset Profile Data', `
+        // Mostra o modal de confirmação "digite RESET"
+        UI.showModal('Zerar dados do perfil', `
             <div class="space-y-4">
                 <div class="p-3 rounded-xl" style="background:rgba(255,59,48,0.06); border:1px solid rgba(255,59,48,0.2);">
                     <p class="text-sm font-semibold" style="color:var(--apple-red)">
-                        This will permanently erase ALL data in "${name}":
+                        Isso apaga de vez TODOS os dados de "${name}":
                     </p>
                     <ul class="text-xs mt-2 space-y-1" style="color:var(--text-secondary)">
-                        <li>• All clients and their documents</li>
-                        <li>• All loans and amortization schedules</li>
-                        <li>• All payments and penalties</li>
-                        <li>• All commissions</li>
+                        <li>• Todos os clientes e os documentos deles</li>
+                        <li>• Todos os contratos e carnês de amortização</li>
+                        <li>• Todos os pagamentos e multas</li>
+                        <li>• Todas as comissões</li>
                     </ul>
                 </div>
                 <div class="p-3 rounded-xl" style="background:rgba(52,199,89,0.06); border:1px solid rgba(52,199,89,0.2);">
                     <p class="text-xs" style="color:#1A8F3A">
-                        A backup will be created automatically before reset.<br>
-                        Company settings, SMS configuration, and preferences are preserved.
+                        Um backup é criado automaticamente antes de zerar.<br>
+                        Dados da empresa, configuração de SMS e preferências são mantidos.
                     </p>
                 </div>
                 <div>
                     <label class="text-xs font-medium mb-1.5 block" style="color:var(--text-secondary)">
-                        Type <code style="background:var(--surface-2); padding:2px 6px; border-radius:4px; font-weight:700; color:var(--apple-red)">RESET</code> to confirm
+                        Digite <code style="background:var(--surface-2); padding:2px 6px; border-radius:4px; font-weight:700; color:var(--apple-red)">RESET</code> para confirmar
                     </label>
                     <input id="reset-confirm-input" class="input font-mono text-center text-lg tracking-widest"
-                           placeholder="Type RESET here" autocomplete="off" spellcheck="false"
+                           placeholder="Digite RESET aqui" autocomplete="off" spellcheck="false"
                            oninput="document.getElementById('reset-confirm-btn').disabled = this.value !== 'RESET'">
                 </div>
                 <div class="flex gap-3 justify-end pt-2" style="border-top:0.5px solid var(--surface-2);">
@@ -1418,14 +1516,14 @@ const SettingsPage = {
                             style="background:var(--apple-red); color:white; opacity:0.5;"
                             onmouseenter="if(!this.disabled) this.style.opacity='1'"
                             onmouseleave="if(!this.disabled) this.style.opacity='0.85'">
-                        <i data-lucide="alert-triangle" class="w-4 h-4"></i> Erase All Data
+                        <i data-lucide="alert-triangle" class="w-4 h-4"></i> Apagar todos os dados
                     </button>
                 </div>
             </div>
         `, { width: 'max-w-md' });
         lucide.createIcons();
 
-        // Enable button styling when RESET is typed
+        // Ativa o botão quando RESET é digitado
         const input = document.getElementById('reset-confirm-input');
         if (input) {
             input.addEventListener('input', () => {
@@ -1442,50 +1540,50 @@ const SettingsPage = {
     async _executeReset() {
         const input = document.getElementById('reset-confirm-input');
         if (!input || input.value !== 'RESET') {
-            UI.toast('You must type RESET para confirmar.', 'warning');
+            UI.toast('Você precisa digitar RESET para confirmar.', 'warning');
             return;
         }
         UI.closeModal();
-        UI.toast('Creating backup and resetting...', 'info');
+        UI.toast('Criando o backup e zerando...', 'info');
         const result = await App.api('reset_current_profile');
         if (result.success) {
             SoundEngine.success();
-            UI.toast('Profile reset complete. All data erased.', 'success');
+            UI.toast('Perfil zerado. Todos os dados foram apagados.', 'success');
             await App.refreshAlertsBadge();
             App.navigate('dashboard');
         } else {
-            UI.toast('Error: ' + (result.error || 'Unknown'), 'error');
+            UI.toast('Erro: ' + (result.error || 'desconhecido'), 'error');
         }
     },
 
     // ═══════════════════════════════════════════════════════════════
-    // PASSWORD PROTECTION
+    // PROTEÇÃO POR SENHA
     // ═══════════════════════════════════════════════════════════════
 
     /**
-     * Check if password is required, and prompt for it.
-     * Returns true if action is allowed, false if cancelled/wrong.
+     * Verifica se a senha é exigida e pede a senha.
+     * Retorna true se a ação é permitida, false se cancelada ou senha errada.
      */
     async _requirePassword(actionName) {
         const isProtected = await App.api('is_password_protected');
-        if (!isProtected) return true; // No password set, allow
+        if (!isProtected) return true; // Sem senha definida, permite
 
         return new Promise(resolve => {
-            UI.showModal('Password Required', `
+            UI.showModal('Senha necessária', `
                 <div class="space-y-4">
                     <p class="text-sm" style="color:var(--text-secondary)">
-                        Enter your password to <strong>${actionName}</strong>.
+                        Digite sua senha para <strong>${actionName}</strong>.
                     </p>
                     <input id="password-check-input" type="password" class="input text-center text-lg"
-                           placeholder="Enter password" autocomplete="off"
+                           placeholder="Digite a senha" autocomplete="off"
                            onkeydown="if(event.key==='Enter') document.getElementById('password-check-btn').click()">
                     <p id="password-check-error" class="text-xs text-center hidden" style="color:var(--apple-red)">
-                        Wrong password. Try again.
+                        Senha incorreta. Tente de novo.
                     </p>
                     <div class="flex gap-3 justify-end pt-2" style="border-top:0.5px solid var(--surface-2);">
                         <button onclick="UI.closeModal(); SettingsPage._pwResolve && SettingsPage._pwResolve(false);" class="btn btn-ghost">Cancelar</button>
                         <button id="password-check-btn" onclick="SettingsPage._checkPassword()" class="btn btn-primary">
-                            <i data-lucide="unlock" class="w-4 h-4"></i> Unlock
+                            <i data-lucide="unlock" class="w-4 h-4"></i> Desbloquear
                         </button>
                     </div>
                 </div>
@@ -1501,8 +1599,8 @@ const SettingsPage = {
         if (!input || !input.value) return;
         const result = await App.api('verify_profile_password', input.value);
         if (result.valid) {
-            // Clear the onClose callback BEFORE closing the modal
-            // to prevent it from resolving the promise with false
+            // Limpa o callback onClose ANTES de fechar o modal
+            // para não resolver a promessa com false
             const container = document.getElementById('modal-container');
             if (container) container._onClose = null;
             UI.closeModal();
@@ -1518,15 +1616,15 @@ const SettingsPage = {
 
     async togglePassword(enabled) {
         if (enabled) {
-            // Show password setup modal
+            // Mostra o modal de definição da senha
             this.showPasswordSetup();
         } else {
-            // Ask current password before disabling
+            // Pede a senha atual antes de desativar
             const isProtected = await App.api('is_password_protected');
             if (isProtected) {
-                const allowed = await this._requirePassword('disable password');
+                const allowed = await this._requirePassword('desativar a senha');
                 if (!allowed) {
-                    // Re-check the toggle
+                    // Volta a marcar o interruptor
                     const toggle = document.getElementById('password-toggle');
                     if (toggle) toggle.checked = true;
                     return;
@@ -1542,7 +1640,7 @@ const SettingsPage = {
             }
             App.startupLoginEnabled = false;
             document.getElementById('lock-session-btn')?.classList.add('hidden');
-            UI.toast('Password protection disabled.', 'info');
+            UI.toast('Proteção por senha desativada.', 'info');
             SoundEngine.toggle();
         }
     },
@@ -1558,7 +1656,7 @@ const SettingsPage = {
         }
 
         const allowed = await this._requirePassword(
-            enabled ? 'enable login at startup' : 'disable login at startup'
+            enabled ? 'ativar o login ao abrir' : 'desativar o login ao abrir'
         );
         if (!allowed) {
             if (toggle) toggle.checked = !enabled;
@@ -1568,7 +1666,7 @@ const SettingsPage = {
         const result = await App.api('set_startup_login_enabled', enabled);
         if (!result?.success) {
             if (toggle) toggle.checked = !enabled;
-            UI.toast(result?.error || 'Could not update startup login.', 'error');
+            UI.toast(result?.error || 'Não foi possível atualizar o login ao abrir.', 'error');
             return;
         }
 
@@ -1576,33 +1674,33 @@ const SettingsPage = {
         document.getElementById('lock-session-btn')?.classList.toggle('hidden', !enabled);
         SoundEngine.toggle();
         UI.toast(
-            enabled ? 'Login screen enabled for the next startup.' : 'Login screen disabled.',
+            enabled ? 'Tela de login ativada para a próxima abertura.' : 'Tela de login desativada.',
             enabled ? 'success' : 'info'
         );
     },
 
     showPasswordSetup(enableStartupLogin = false) {
         this._enableStartupAfterPassword = Boolean(enableStartupLogin);
-        UI.showModal('Set Password', `
+        UI.showModal('Definir senha', `
             <div class="space-y-4">
                 <p class="text-sm" style="color:var(--text-secondary)">
-                    This password protects sensitive profile actions${enableStartupLogin
-                        ? ' and will unlock the application opening screen.'
-                        : '. You can also enable login at startup separately.'}
+                    Esta senha protege as ações sensíveis do perfil${enableStartupLogin
+                        ? ' e vai desbloquear a tela de abertura do aplicativo.'
+                        : '. Você também pode ativar o login ao abrir separadamente.'}
                 </p>
                 <div>
-                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">New Password</label>
-                    <input id="new-pw-input" type="password" class="input" placeholder="Enter password" autocomplete="new-password">
+                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Nova senha</label>
+                    <input id="new-pw-input" type="password" class="input" placeholder="Digite a senha" autocomplete="new-password">
                 </div>
                 <div>
-                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Confirm Password</label>
-                    <input id="new-pw-confirm" type="password" class="input" placeholder="Confirm password" autocomplete="new-password"
+                    <label class="text-xs font-medium mb-1 block" style="color:var(--text-secondary)">Confirmar a senha</label>
+                    <input id="new-pw-confirm" type="password" class="input" placeholder="Confirme a senha" autocomplete="new-password"
                            onkeydown="if(event.key==='Enter') SettingsPage._savePassword()">
                 </div>
                 <div class="flex gap-3 justify-end pt-2" style="border-top:0.5px solid var(--surface-2);">
                     <button onclick="UI.closeModal(); SettingsPage._cancelPasswordSetup();" class="btn btn-ghost">Cancelar</button>
                     <button onclick="SettingsPage._savePassword()" class="btn btn-primary">
-                        <i data-lucide="lock" class="w-4 h-4"></i> Set Password
+                        <i data-lucide="lock" class="w-4 h-4"></i> Definir senha
                     </button>
                 </div>
             </div>
@@ -1612,7 +1710,7 @@ const SettingsPage = {
     },
 
     _cancelPasswordSetup() {
-        // If we were trying to enable and user cancels, uncheck toggle
+        // Se estava ativando e o usuário cancelou, desmarca o interruptor
         App.api('is_password_protected').then(enabled => {
             const toggle = document.getElementById('password-toggle');
             const startupToggle = document.getElementById('startup-login-toggle');
@@ -1628,11 +1726,11 @@ const SettingsPage = {
         const pw = document.getElementById('new-pw-input')?.value;
         const confirm = document.getElementById('new-pw-confirm')?.value;
         if (!pw || pw.length < 8) {
-            UI.toast('Password must be at least 8 characters.', 'warning');
+            UI.toast('A senha precisa ter pelo menos 8 caracteres.', 'warning');
             return;
         }
         if (pw !== confirm) {
-            UI.toast('Passwords do not match.', 'warning');
+            UI.toast('As senhas não conferem.', 'warning');
             return;
         }
         const enableStartupLogin = Boolean(this._enableStartupAfterPassword);
@@ -1662,12 +1760,12 @@ const SettingsPage = {
             SoundEngine.success();
             UI.toast(
                 enableStartupLogin
-                    ? 'Password and startup login enabled.'
-                    : 'Password protection enabled.',
+                    ? 'Senha e login ao abrir ativados.'
+                    : 'Proteção por senha ativada.',
                 'success'
             );
         } else {
-            UI.toast('Error: ' + (result.error || 'Unknown'), 'error');
+            UI.toast('Erro: ' + (result.error || 'desconhecido'), 'error');
         }
     },
 };

@@ -512,7 +512,12 @@ def init_database():
         "auto_penalty_rate": "0",
         "auto_penalty_grace_days": "3",
         "auto_penalty_type": "fixed",
-        "auto_penalty_max_pct": "0"
+        "auto_penalty_max_pct": "0",
+        # Cobrança WhatsApp copiar-e-colar + Pix (Fase 0)
+        "pix_key": "",
+        "pix_receiver_name": "",
+        "pix_city": "",
+        "whatsapp_weekly_limit": "3",
     }
     for key, value in defaults.items():
         cursor.execute(
@@ -689,6 +694,9 @@ def init_database():
         ("penalties", "auto_generated",     "ALTER TABLE penalties ADD COLUMN auto_generated INTEGER DEFAULT 0"),
         ("penalties", "days_overdue_at_creation", "ALTER TABLE penalties ADD COLUMN days_overdue_at_creation INTEGER DEFAULT 0"),
         ("guarantors", "signature_path",    "ALTER TABLE guarantors ADD COLUMN signature_path TEXT DEFAULT ''"),
+        # WhatsApp: consentimento do cliente final (opt-in/opt-out)
+        ("clients",  "whatsapp_opt_in",     "ALTER TABLE clients ADD COLUMN whatsapp_opt_in INTEGER DEFAULT 1"),
+        ("clients",  "whatsapp_opt_out_at", "ALTER TABLE clients ADD COLUMN whatsapp_opt_out_at TEXT DEFAULT NULL"),
     ]
     for table, column, sql in migrations:
         try:
@@ -728,6 +736,132 @@ def init_database():
                 WHEN disbursed_amount IS NULL OR disbursed_amount <= 0 THEN principal
                 ELSE disbursed_amount
             END
+    """)
+
+    # ── Cobrança WhatsApp (copiar e colar) — Fase 0 ──────────────
+    # Uma instância = uma loja, então não há coluna de loja: o isolamento
+    # é o próprio banco. Credenciais de WhatsApp conectado (Fase 2) nunca
+    # entram aqui; ficam em variável de ambiente/segredo da instância.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS message_templates (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            situation   TEXT NOT NULL UNIQUE,
+            text        TEXT NOT NULL,
+            active      INTEGER NOT NULL DEFAULT 1,
+            updated_at  TEXT NOT NULL
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS collection_messages (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            client_id       TEXT NOT NULL,
+            loan_id         INTEGER DEFAULT NULL,
+            schedule_id     INTEGER DEFAULT NULL,
+            payment_id      INTEGER DEFAULT NULL,
+            situation       TEXT NOT NULL,
+            message_text    TEXT NOT NULL,
+            channel         TEXT NOT NULL DEFAULT 'copiar'
+                            CHECK(channel IN ('copiar', 'wa_me', 'conectado')),
+            status          TEXT NOT NULL DEFAULT 'enviado'
+                            CHECK(status IN ('enviado', 'falhou')),
+            sent_at         TEXT NOT NULL,
+            sent_date       TEXT NOT NULL,
+            approved_by     TEXT DEFAULT '',
+            created_at      TEXT NOT NULL,
+            FOREIGN KEY (client_id)   REFERENCES clients(id) ON DELETE CASCADE,
+            FOREIGN KEY (loan_id)     REFERENCES loans(id) ON DELETE SET NULL,
+            FOREIGN KEY (schedule_id) REFERENCES amortization_schedule(id) ON DELETE SET NULL,
+            FOREIGN KEY (payment_id)  REFERENCES payments(id) ON DELETE SET NULL
+        )
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_collection_client
+        ON collection_messages(client_id, sent_at)
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_collection_schedule_stage
+        ON collection_messages(schedule_id, situation, sent_date)
+    """)
+
+    # ── Conciliação bancária por importação (Fase 1) ─────────────
+    # Fonte plugável: hoje OFX/CSV importado; amanhã Open Finance/PSP
+    # gravando nas mesmas tabelas (source muda, o motor é o mesmo).
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS bank_imports (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            filename        TEXT NOT NULL DEFAULT '',
+            format          TEXT NOT NULL DEFAULT 'csv'
+                            CHECK(format IN ('ofx', 'csv')),
+            source          TEXT NOT NULL DEFAULT 'importacao',
+            total_rows      INTEGER NOT NULL DEFAULT 0,
+            new_rows        INTEGER NOT NULL DEFAULT 0,
+            duplicate_rows  INTEGER NOT NULL DEFAULT 0,
+            credit_rows     INTEGER NOT NULL DEFAULT 0,
+            debit_rows      INTEGER NOT NULL DEFAULT 0,
+            period_start    TEXT DEFAULT NULL,
+            period_end      TEXT DEFAULT NULL,
+            created_at      TEXT NOT NULL
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS bank_transactions (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            import_id       INTEGER DEFAULT NULL,
+            dedup_key       TEXT NOT NULL UNIQUE,
+            external_id     TEXT DEFAULT '',
+            posted_date     TEXT NOT NULL,
+            amount          REAL NOT NULL,
+            amount_cents    INTEGER NOT NULL,
+            tx_type         TEXT NOT NULL DEFAULT 'credit'
+                            CHECK(tx_type IN ('credit', 'debit')),
+            description     TEXT DEFAULT '',
+            payer_name      TEXT DEFAULT '',
+            txid            TEXT DEFAULT '',
+            status          TEXT NOT NULL DEFAULT 'pendente'
+                            CHECK(status IN ('pendente', 'conciliado',
+                                             'ignorado')),
+            payment_id      INTEGER DEFAULT NULL,
+            source          TEXT NOT NULL DEFAULT 'importacao',
+            created_at      TEXT NOT NULL,
+            updated_at      TEXT NOT NULL,
+            FOREIGN KEY (import_id)  REFERENCES bank_imports(id) ON DELETE SET NULL,
+            FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE SET NULL
+        )
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_bank_tx_status
+        ON bank_transactions(status, posted_date)
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS reconciliation_matches (
+            id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+            bank_transaction_id INTEGER NOT NULL,
+            schedule_id         INTEGER NOT NULL,
+            loan_id             INTEGER NOT NULL,
+            client_id           TEXT NOT NULL,
+            confidence          TEXT NOT NULL DEFAULT 'manual'
+                                CHECK(confidence IN ('exato', 'provavel', 'manual')),
+            score               INTEGER NOT NULL DEFAULT 0,
+            reasons             TEXT DEFAULT '[]',
+            status              TEXT NOT NULL DEFAULT 'sugerido'
+                                CHECK(status IN ('sugerido', 'confirmado',
+                                                 'rejeitado', 'substituido')),
+            payment_id          INTEGER DEFAULT NULL,
+            created_at          TEXT NOT NULL,
+            decided_at          TEXT DEFAULT NULL,
+            decided_by          TEXT DEFAULT '',
+            FOREIGN KEY (bank_transaction_id)
+                REFERENCES bank_transactions(id) ON DELETE CASCADE,
+            FOREIGN KEY (schedule_id)
+                REFERENCES amortization_schedule(id) ON DELETE CASCADE,
+            FOREIGN KEY (loan_id) REFERENCES loans(id) ON DELETE CASCADE,
+            FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE SET NULL,
+            UNIQUE(bank_transaction_id, schedule_id)
+        )
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_recon_status
+        ON reconciliation_matches(status, confidence)
     """)
 
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_loans_collector ON loans(collector_id)")
@@ -811,6 +945,8 @@ def init_database():
         "20260727_auto_penalty_settings",
         "20260727_startup_login",
         "20261124_brazil_commercial",
+        "20261216_whatsapp_pix_fase0",
+        "20261216_conciliacao_importacao_fase1",
     ]:
         cursor.execute(
             "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
@@ -845,7 +981,7 @@ def generate_client_id():
 
 if __name__ == "__main__":
     init_database()
-    print(f"Database initialized at: {get_db_path()}")
-    print(f"Media directory: {MEDIA_DIR}")
+    print(f"Banco de dados inicializado em: {get_db_path()}")
+    print(f"Pasta de mídia: {MEDIA_DIR}")
     test_id = generate_client_id()
-    print(f"Next client ID would be: {test_id}")
+    print(f"Próximo código de cliente: {test_id}")

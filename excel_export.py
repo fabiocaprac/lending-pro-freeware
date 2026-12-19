@@ -71,11 +71,11 @@ def _add_summary_sheet(wb, conn, date_from=None, date_to=None):
 
     ws['A1'] = f'{APP_NAME} — Resumo da exportação'
     ws['A1'].font = title_font
-    ws['B1'] = datetime.now().strftime('%Y-%m-%d %H:%M')
+    ws['B1'] = datetime.now().strftime('%d/%m/%Y %H:%M')
     ws['B1'].font = Font(name='Calibri', size=10, color='6B7280')
 
     if date_from or date_to:
-        ws['A2'] = f"Date filter: {date_from or 'start'} → {date_to or 'today'}"
+        ws['A2'] = f"Filtro de datas: {date_from or 'início'} → {date_to or 'hoje'}"
         ws['A2'].font = Font(name='Calibri', size=10, italic=True, color='6B7280')
 
     c = conn.cursor()
@@ -123,28 +123,28 @@ def _add_summary_sheet(wb, conn, date_from=None, date_to=None):
         ws.cell(row=row, column=2, value=value).font = Font(name='Calibri', size=10, bold=True)
         row += 1
 
-    add_section_header('📋 CLIENTS')
-    add_row('Total clients', n_clients)
+    add_section_header('📋 CLIENTES')
+    add_row('Total de clientes', n_clients)
     row += 1
 
-    add_section_header('💰 LOANS')
-    add_row('Total loans', n_loans)
-    add_row('Active loans', n_active)
-    add_row('Paid loans', n_paid)
-    add_row('Defaulted loans', n_defaulted)
-    add_row(f'Total capital lent ({currency})', round(total_capital, 2))
-    add_row(f'Total interest expected ({currency})', round(total_interest_due, 2))
+    add_section_header('💰 CONTRATOS')
+    add_row('Total de contratos', n_loans)
+    add_row('Contratos ativos', n_active)
+    add_row('Contratos quitados', n_paid)
+    add_row('Contratos inadimplentes', n_defaulted)
+    add_row(f'Capital emprestado ({currency})', round(total_capital, 2))
+    add_row(f'Juros previstos ({currency})', round(total_interest_due, 2))
     row += 1
 
-    add_section_header('💵 PAYMENTS')
-    add_row('Total payment transactions', n_payments)
-    add_row(f'Total amount collected ({currency})', round(total_collected, 2))
-    add_row(f'Outstanding ({currency})', round(total_capital + total_interest_due - total_collected, 2))
+    add_section_header('💵 PAGAMENTOS')
+    add_row('Total de pagamentos', n_payments)
+    add_row(f'Total recebido ({currency})', round(total_collected, 2))
+    add_row(f'Saldo em aberto ({currency})', round(total_capital + total_interest_due - total_collected, 2))
     row += 1
 
-    add_section_header('🤝 COMMISSIONS')
-    add_row('Total commissions', n_commissions)
-    add_row(f'Total commission amount ({currency})', round(total_commissions, 2))
+    add_section_header('🤝 INDICAÇÕES')
+    add_row('Total de indicações', n_commissions)
+    add_row(f'Total de comissões ({currency})', round(total_commissions, 2))
 
 
 def export_selective(output_path, sheets, date_from=None, date_to=None):

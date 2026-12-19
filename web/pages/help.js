@@ -1,32 +1,32 @@
 /**
- * Prazo Certo — Ajuda e manual Page
- * Interactive accordion FAQ / user manual
+ * Prazo Certo — Página de ajuda e manual
+ * Perguntas frequentes / manual do usuário em acordeão interativo
  */
 const HelpPage = {
 
-    // Build the currency-aware guide only when the page is rendered. This file
-    // is loaded before app.js, so resolving the currency at script load time
-    // would reference App before it exists and prevent HelpPage initialization.
+    // Monta o guia com a moeda atual só quando a página é exibida. Este arquivo
+    // carrega antes do app.js, então resolver a moeda na carga do script
+    // referenciaria App antes de ele existir e impediria iniciar o HelpPage.
     get sections() {
         return [
         {
             icon: 'layout-dashboard',
             color: 'text-blue-500',
-            title: 'Dashboard — Overview',
+            title: 'Painel — Visão geral',
             content: `
                 <p class="text-sm text-gray-600 dark:text-slate-400 mb-4">
-                    The dashboard is your home screen. It displays the real-time status of your loan portfolio.
+                    O painel é a sua tela inicial. Ele mostra, em tempo real, a situação da sua carteira de contratos.
                 </p>
                 <div class="space-y-4">
                     <div>
                         <h5 class="font-semibold text-sm mb-2 text-gray-800 dark:text-white flex items-center gap-2">
-                            <i data-lucide="bar-chart-2" class="w-4 h-4 text-blue-500"></i> The 4 Main Statistics
+                            <i data-lucide="bar-chart-2" class="w-4 h-4 text-blue-500"></i> Os 4 números principais
                         </h5>
                         <ul class="space-y-2 text-sm text-gray-600 dark:text-slate-400">
-                            <li>• <strong>Capital ativo</strong> — Total sum of all active loan principals (status = active)</li>
-                            <li>• <strong>Collected Interest</strong> — Interest portion actually covered by recorded payments</li>
-                            <li>• <strong>Inadimplência</strong> — Percentage of loans marked "defaulted" out of total active</li>
-                            <li>• <strong>Total de clientes</strong> — Number of clients in the database</li>
+                            <li>• <strong>Capital ativo</strong> — Soma do principal de todos os contratos ativos (situação = ativo)</li>
+                            <li>• <strong>Juros recebidos</strong> — Parte de juros já coberta pelos pagamentos registrados</li>
+                            <li>• <strong>Inadimplência</strong> — Percentual de contratos marcados como "inadimplentes" sobre o total ativo</li>
+                            <li>• <strong>Total de clientes</strong> — Quantidade de clientes cadastrados</li>
                         </ul>
                     </div>
                     <div>
@@ -34,11 +34,11 @@ const HelpPage = {
                             <i data-lucide="calendar-check" class="w-4 h-4 text-amber-500"></i> Cobranças de hoje
                         </h5>
                         <p class="text-sm text-gray-600 dark:text-slate-400">
-                            List of all payments due today (based on the amortization schedule).
-                            Click a client to go directly to their loan and record a payment.
+                            Lista de todas as parcelas que vencem hoje (pelo carnê de amortização).
+                            Clique em um cliente para ir direto ao contrato e registrar o pagamento.
                         </p>
                         <div class="help-tip mt-2">
-                            <strong>Tip:</strong> If a client does not pay, open the loan to add a penalty or mark it as defaulted.
+                            <strong>Dica:</strong> se o cliente não pagar, abra o contrato para lançar uma multa ou marcar como inadimplente.
                         </div>
                     </div>
                     <div>
@@ -46,7 +46,7 @@ const HelpPage = {
                             <i data-lucide="trending-up" class="w-4 h-4 text-green-500"></i> Últimos pagamentos
                         </h5>
                         <p class="text-sm text-gray-600 dark:text-slate-400">
-                            The last 5 payments recorded in the system with client name, date and amount.
+                            Os últimos 5 pagamentos registrados no sistema, com nome do cliente, data e valor.
                         </p>
                     </div>
                 </div>
@@ -55,42 +55,42 @@ const HelpPage = {
         {
             icon: 'users',
             color: 'text-purple-500',
-            title: 'Clients — Borrower Management',
+            title: 'Clientes — Gestão da carteira',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Create a Client</h5>
-                        <p>Click <strong>"Novo cliente"</strong> (blue button top right). Fill in:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Cadastrar um cliente</h5>
+                        <p>Clique em <strong>"Novo cliente"</strong> (botão azul no canto superior direito). Preencha:</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>First Name / Last Name</strong> — required</li>
-                            <li>• <strong>Address</strong> — optional</li>
-                            <li>• <strong>Phone</strong> — optional but recommended for collections</li>
-                            <li>• <strong>Rating</strong> — 1 to 5 stars (your client assessment)</li>
-                            <li>• <strong>Indicado por</strong> — if this client was referred by another existing client (automatically generates a commission)</li>
+                            <li>• <strong>Nome / Sobrenome</strong> — obrigatório</li>
+                            <li>• <strong>Endereço</strong> — opcional</li>
+                            <li>• <strong>Telefone</strong> — opcional, mas recomendado para a cobrança</li>
+                            <li>• <strong>Avaliação</strong> — de 1 a 5 estrelas (sua avaliação do cliente)</li>
+                            <li>• <strong>Indicado por</strong> — se este cliente foi indicado por outro cliente já cadastrado (gera a comissão automaticamente)</li>
                         </ul>
                         <div class="help-tip mt-2">
                             <strong>Dica:</strong> o código do cliente é gerado no formato <code>PC-AAAA-NNN</code>.
                         </div>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Detailed Client Profile</h5>
-                        <p>Click on any client to open their full profile with:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Ficha completa do cliente</h5>
+                        <p>Clique em qualquer cliente para abrir a ficha completa, com:</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>Profile photo</strong> — captured by webcam or from the filesystem</li>
-                            <li>• <strong>DTI (Debt-to-Income)</strong> — monthly installments / monthly income ratio. Above 40% = high risk (shown in red)</li>
-                            <li>• <strong>Pending Penalties</strong> — total amount and number of unpaid penalties</li>
-                            <li>• <strong>Loan History</strong> — all client loans with their progress</li>
-                            <li>• <strong>Documents</strong> — ID photos, contracts, etc.</li>
-                            <li>• <strong>Digital Signature</strong> — touch/mouse signature area</li>
+                            <li>• <strong>Foto do cliente</strong> — tirada pela câmera ou escolhida de um arquivo</li>
+                            <li>• <strong>Comprometimento de renda</strong> — relação entre as parcelas mensais e a renda mensal. Acima de 40% = risco alto (aparece em vermelho)</li>
+                            <li>• <strong>Multas pendentes</strong> — valor total e quantidade de multas em aberto</li>
+                            <li>• <strong>Histórico de contratos</strong> — todos os contratos do cliente, com o andamento de cada um</li>
+                            <li>• <strong>Documentos</strong> — foto do documento, contratos etc.</li>
+                            <li>• <strong>Assinatura digital</strong> — área para assinar com o dedo ou o mouse</li>
                         </ul>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Photo / ID Capture</h5>
-                        <p>Two buttons allow you to capture photos:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Foto do cliente e do documento</h5>
+                        <p>Dois botões permitem capturar as fotos:</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>Camera icon</strong> on the profile photo → Takes profile photo via webcam</li>
-                            <li>• <strong>"ID Photo"</strong> in Documents → Photographs the identity document</li>
-                            <li>• <strong>"Upload"</strong> → Imports any file from the computer</li>
+                            <li>• <strong>Ícone de câmera</strong> na foto do cliente → tira a foto pela câmera do computador</li>
+                            <li>• <strong>"Foto do documento"</strong> em Documentos → fotografa o documento de identidade</li>
+                            <li>• <strong>"Enviar arquivo"</strong> → importa qualquer arquivo do computador</li>
                         </ul>
                         <div class="help-tip mt-2">
                             <strong>Dica:</strong> se a câmera não abrir, permita o Prazo Certo em Ajustes do macOS, Privacidade e Segurança, Câmera.
@@ -102,53 +102,53 @@ const HelpPage = {
         {
             icon: 'banknote',
             color: 'text-green-500',
-            title: 'Loans — Creation and Management',
+            title: 'Contratos — Criação e gestão',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Create a New Loan</h5>
-                        <p>Via <strong>Loans → New Loan</strong> or from the client profile → New Loan. Parameters:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Criar um novo contrato</h5>
+                        <p>Em <strong>Contratos → Novo contrato</strong> ou na ficha do cliente → Novo contrato. Campos:</p>
                         <ul class="mt-2 space-y-2 ml-4">
-                            <li>• <strong>Principal (${UI.currencyCode()})</strong> — borrowed amount (capital)</li>
-                            <li>• <strong>Interest Rate (%)</strong> — choose whether the entered rate is monthly or for the full term; the contract stores the full-term rate</li>
+                            <li>• <strong>Principal (${UI.currencyCode()})</strong> — valor emprestado (o capital)</li>
+                            <li>• <strong>Taxa de juros (%)</strong> — escolha se a taxa digitada é mensal ou do prazo todo; o contrato guarda a taxa do prazo todo</li>
                             <li>• <strong>Tipo de juros</strong>:
                                 <ul class="ml-4 mt-1 space-y-1">
-                                    <li>→ <strong>Fixed Rate</strong>: interest calculated once on the total capital. Equal installments. <em>Ex: ${UI.formatCurrency(10000)} at 3%/month × 6 months = ${UI.formatCurrency(1800)} interest → ${UI.formatCurrency(1966.67)}/month</em></li>
-                                    <li>→ <strong>Declining Balance</strong>: interest recalculated each month on the remaining capital. Decreasing installments.</li>
+                                    <li>→ <strong>Taxa fixa</strong>: os juros são calculados uma única vez sobre o capital total. Parcelas iguais. <em>Ex.: ${UI.formatCurrency(10000)} a 3% ao mês × 6 meses = ${UI.formatCurrency(1800)} de juros → ${UI.formatCurrency(1966.67)}/mês</em></li>
+                                    <li>→ <strong>Saldo decrescente</strong>: os juros são recalculados todo mês sobre o capital que falta. Parcelas que vão diminuindo.</li>
                                 </ul>
                             </li>
-                            <li>• <strong>Rate Duration</strong> (important):
+                            <li>• <strong>Período da taxa</strong> (importante):
                                 <ul class="ml-4 mt-1 space-y-1">
-                                    <li>→ <strong>Per Month</strong> (recommended default): you enter the monthly rate (e.g. 3%). The system automatically multiplies by the term.</li>
-                                    <li>→ <strong>Total for entire term</strong>: you enter the total rate for the entire loan term.</li>
+                                    <li>→ <strong>Por mês</strong> (padrão recomendado): você digita a taxa mensal (ex.: 3%). O sistema multiplica pelo prazo automaticamente.</li>
+                                    <li>→ <strong>Total do prazo todo</strong>: você digita a taxa total de todo o prazo do contrato.</li>
                                 </ul>
                             </li>
-                            <li>• <strong>Term (months)</strong> — loan duration (1 to 120 months)</li>
-                            <li>• <strong>Start Date</strong> — start date; due dates are calculated automatically (month+1, month+2, etc.)</li>
+                            <li>• <strong>Prazo (meses)</strong> — duração do contrato (de 1 a 120 meses)</li>
+                            <li>• <strong>Data de início</strong> — data inicial; os vencimentos são calculados automaticamente (mês+1, mês+2 etc.)</li>
                         </ul>
                         <div class="help-tip mt-2">
-                            The <strong>preview</strong> updates in real time as you type: monthly payment, total interest, and total repayment amount.
+                            A <strong>prévia</strong> atualiza na hora enquanto você digita: valor da parcela, total de juros e total a receber.
                         </div>
                     </div>
                     <div>
                         <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Carnê / amortização</h5>
-                        <p>In the Loan Detail view, the table shows for each month:</p>
+                        <p>Na tela de detalhe do contrato, a tabela mostra, para cada mês:</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>Due Date</strong> — exact due date</li>
-                            <li>• <strong>Principal</strong> — capital portion of the installment</li>
-                            <li>• <strong>Interest</strong> — interest portion of the installment</li>
-                            <li>• <strong>Total Due</strong> — total amount to pay this month</li>
-                            <li>• <strong>Balance</strong> — remaining capital after this payment</li>
-                            <li>• The <strong>"Today"</strong> row (in orange) marks the current due date</li>
+                            <li>• <strong>Vencimento</strong> — data exata do vencimento</li>
+                            <li>• <strong>Principal</strong> — parte do capital dentro da parcela</li>
+                            <li>• <strong>Juros</strong> — parte de juros dentro da parcela</li>
+                            <li>• <strong>Total do mês</strong> — valor total a pagar neste mês</li>
+                            <li>• <strong>Saldo restante</strong> — capital que falta depois deste pagamento</li>
+                            <li>• A linha <strong>"Hoje"</strong> (em laranja) marca o vencimento atual</li>
                         </ul>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Loan Statuses</h5>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Situações do contrato</h5>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>Active</strong> — loan currently being repaid</li>
-                            <li>• <strong>Paid</strong> — fully repaid (automatic when total paid ≥ total due)</li>
-                            <li>• <strong>Defaulted</strong> — manually marked as defaulted ("Mark Defaulted" button)</li>
-                            <li>• <strong>Refinanced</strong> — loan closed through a refinance</li>
+                            <li>• <strong>Ativo</strong> — contrato em pagamento</li>
+                            <li>• <strong>Quitado</strong> — pago por completo (automático quando o total pago ≥ total devido)</li>
+                            <li>• <strong>Inadimplente</strong> — marcado manualmente como inadimplente (botão "Marcar inadimplente")</li>
+                            <li>• <strong>Refinanciado</strong> — contrato encerrado por um refinanciamento</li>
                         </ul>
                     </div>
                 </div>
@@ -157,40 +157,44 @@ const HelpPage = {
         {
             icon: 'receipt',
             color: 'text-emerald-500',
-            title: 'Payments — Recording and Receipts',
+            title: 'Pagamentos — Registro e recibos',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Record a Payment</h5>
-                        <p>In the Loan Detail view (Active status), click the green <strong>"Record"</strong> button:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Registrar um pagamento</h5>
+                        <p>Na tela de detalhe do contrato (situação Ativo), clique no botão verde <strong>"Registrar"</strong>:</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>Amount (${UI.currencyCode()})</strong> — amount received (not necessarily equal to the monthly installment)</li>
-                            <li>• <strong>Payment Date</strong> — actual payment date (today by default)</li>
+                            <li>• <strong>Valor (${UI.currencyCode()})</strong> — valor recebido (não precisa ser igual ao da parcela)</li>
+                            <li>• <strong>Data do pagamento</strong> — data real do pagamento (hoje, por padrão)</li>
                             <li>• <strong>Forma</strong> — Dinheiro / PIX / Transferência / Boleto / Cartão</li>
-                            <li>• <strong>Notes</strong> — reference, transaction number, etc.</li>
+                            <li>• <strong>Observações</strong> — referência, número da transação etc.</li>
                         </ul>
                         <div class="help-tip mt-2">
-                            When the total payments reach the total due (principal + interest), the loan automatically switches to <strong>Paid</strong> status.
+                            Quando o total pago alcança o total devido (principal + juros), o contrato passa sozinho para a situação <strong>Quitado</strong>.
                         </div>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Partial Payments</h5>
-                        <p>You can record multiple partial payments. The system allocates each amount to the oldest unpaid installment first and updates the progress bar. Payments must be greater than zero.</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Pagamentos parciais</h5>
+                        <p>Você pode registrar vários pagamentos parciais. O sistema abate cada valor primeiro na parcela em aberto mais antiga e atualiza a barra de progresso. O pagamento precisa ser maior que zero.</p>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Generate a PDF Receipt</h5>
-                        <p>In the loan detail, each payment has a receipt button that generates a professional PDF with:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Gerar o recibo em PDF</h5>
+                        <p>No detalhe do contrato, cada pagamento tem um botão de recibo que gera um PDF profissional com:</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• Your company logo (if configured)</li>
-                            <li>• Client information</li>
-                            <li>• Payment details and receipt number</li>
-                            <li>• Signature and date</li>
+                            <li>• O logotipo da sua empresa (se configurado)</li>
+                            <li>• Dados do cliente</li>
+                            <li>• Detalhes do pagamento e número do recibo</li>
+                            <li>• Assinatura e data</li>
                         </ul>
-                        <p class="mt-2">The PDF opens automatically in Preview/Adobe Reader. Files are saved in <code>~/Library/Application Support/PrazoCerto/pdfs/</code></p>
+                        <p class="mt-2">O PDF abre automaticamente no visualizador do sistema. Os arquivos ficam em <code>~/Library/Application Support/PrazoCerto/pdfs/</code></p>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">"Payments" Page</h5>
-                        <p>The Payments page (left menu) shows the complete history of all payments across all loans, with the ability to generate a receipt for each.</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Página "Pagamentos"</h5>
+                        <p>A página Pagamentos (menu da esquerda) mostra o histórico completo de todos os pagamentos de todos os contratos, com a opção de gerar o recibo de cada um.</p>
+                    </div>
+                    <div>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Conciliação bancária (importar extrato)</h5>
+                        <p>Na página <strong>Conciliação</strong>, suba o extrato exportado do banco em <strong>OFX</strong> ou <strong>CSV</strong>. O sistema casa cada crédito com a parcela provável (valor, nome do pagador, data e txid do Pix quando o extrato traz) e mostra a sugestão com nível de confiança. <strong>Nada é baixado sozinho:</strong> você confere e toca em <em>Confirmar baixa</em>, ou rejeita. Créditos sem casamento ficam numa fila para escolher a parcela manualmente ou ignorar. Reimportar o mesmo extrato não duplica. Pagamento em dinheiro no balcão continua manual.</p>
                     </div>
                 </div>
             `
@@ -198,54 +202,54 @@ const HelpPage = {
         {
             icon: 'refresh-cw',
             color: 'text-amber-500',
-            title: 'Refinancing / Loan Extension',
+            title: 'Refinanciamento / Renovação do contrato',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div class="p-4 bg-amber-50 dark:bg-amber-900/10 rounded-xl border border-amber-200 dark:border-amber-800/30">
-                        <p class="font-semibold text-amber-700 dark:text-amber-400 mb-1">What is refinancing?</p>
-                        <p>Refinancing allows a client to obtain a <strong>new loan</strong> before the old one is repaid. The remaining balance of the old loan is automatically <strong>added to the new loan's principal</strong>.</p>
+                        <p class="font-semibold text-amber-700 dark:text-amber-400 mb-1">O que é refinanciar?</p>
+                        <p>Refinanciar permite ao cliente pegar um <strong>novo contrato</strong> antes de quitar o antigo. O saldo restante do contrato antigo é <strong>somado automaticamente ao principal do novo</strong>.</p>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">How it works — step by step</h5>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Como funciona — passo a passo</h5>
                         <ol class="space-y-3 ml-4">
                             <li>
-                                <strong>1. Initiate refinancing</strong><br>
-                                <span class="text-gray-500 dark:text-slate-400">In the client profile → click <em>"Refinance Loan"</em> (visible only if an active loan exists)</span>
+                                <strong>1. Iniciar o refinanciamento</strong><br>
+                                <span class="text-gray-500 dark:text-slate-400">Na ficha do cliente → clique em <em>"Refinanciar contrato"</em> (só aparece se houver contrato ativo)</span>
                             </li>
                             <li>
-                                <strong>2. Remaining balance is calculated</strong><br>
-                                <span class="text-gray-500 dark:text-slate-400">The system computes automatically: <code>Total Due - Total Paid = Remaining Balance</code>. This amount will be added to the new principal.</span>
+                                <strong>2. O saldo restante é calculado</strong><br>
+                                <span class="text-gray-500 dark:text-slate-400">O sistema calcula sozinho: <code>Total devido - Total pago = Saldo restante</code>. Esse valor entra no novo principal.</span>
                             </li>
                             <li>
-                                <strong>3. Define the new loan</strong><br>
+                                <strong>3. Definir o novo contrato</strong><br>
                                 <span class="text-gray-500 dark:text-slate-400">
-                                    • <strong>New Capital</strong> — new amount lent (without the rollover)<br>
-                                    • <strong>Term, Rate, Type</strong> — terms of the new loan<br>
-                                    • <strong>Start Date</strong> — start date of the new loan
+                                    • <strong>Novo capital</strong> — valor novo emprestado (sem o saldo rolado)<br>
+                                    • <strong>Prazo, taxa e tipo</strong> — condições do novo contrato<br>
+                                    • <strong>Data de início</strong> — data inicial do novo contrato
                                 </span>
                             </li>
                             <li>
-                                <strong>4. Automatic creation</strong><br>
+                                <strong>4. Criação automática</strong><br>
                                 <span class="text-gray-500 dark:text-slate-400">
-                                    • The old loan switches to <em>Refinanced</em> status<br>
-                                    • A new loan is created with principal: <code>New Capital + Remaining Balance</code><br>
-                                    • The new loan shows the rollover amount from the previous loan
+                                    • O contrato antigo passa para a situação <em>Refinanciado</em><br>
+                                    • Um novo contrato é criado com principal: <code>Novo capital + Saldo restante</code><br>
+                                    • O novo contrato mostra o valor rolado do contrato anterior
                                 </span>
                             </li>
                         </ol>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Concrete Example</h5>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Exemplo prático</h5>
                         <div class="bg-gray-50 dark:bg-slate-800/50 rounded-xl p-4 font-mono text-xs space-y-1">
-                            <p>Loan A: Principal ${UI.formatCurrency(10000)} | Total due ${UI.formatCurrency(11800)}</p>
-                            <p>Already paid: ${UI.formatCurrency(5000)}</p>
-                            <p class="text-amber-600">Remaining balance: ${UI.formatCurrency(6800)}</p>
-                            <p class="mt-2">New capital requested: ${UI.formatCurrency(8000)}</p>
-                            <p class="text-green-600 font-bold">New loan principal: ${UI.formatCurrency(8000)} + ${UI.formatCurrency(6800)} = ${UI.formatCurrency(14800)}</p>
+                            <p>Contrato A: Principal ${UI.formatCurrency(10000)} | Total devido ${UI.formatCurrency(11800)}</p>
+                            <p>Já pago: ${UI.formatCurrency(5000)}</p>
+                            <p class="text-amber-600">Saldo restante: ${UI.formatCurrency(6800)}</p>
+                            <p class="mt-2">Novo capital pedido: ${UI.formatCurrency(8000)}</p>
+                            <p class="text-green-600 font-bold">Principal do novo contrato: ${UI.formatCurrency(8000)} + ${UI.formatCurrency(6800)} = ${UI.formatCurrency(14800)}</p>
                         </div>
                     </div>
                     <div class="help-tip">
-                        Refinancing is irreversible. The old loan remains in the client history with "Refinanced" status for traceability.
+                        O refinanciamento não tem volta. O contrato antigo continua no histórico do cliente com a situação "Refinanciado", para você poder rastrear.
                     </div>
                 </div>
             `
@@ -253,33 +257,33 @@ const HelpPage = {
         {
             icon: 'alert-circle',
             color: 'text-orange-500',
-            title: 'Penalties — Late Fees',
+            title: 'Multas — Atraso e encargos',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Add a Penalty</h5>
-                        <p>In the client profile → "Penalties" section → <strong>"+ Add Penalty"</strong> button (visible if a loan is active):</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Lançar uma multa</h5>
+                        <p>Na ficha do cliente → seção "Multas" → botão <strong>"+ Lançar multa"</strong> (aparece se houver contrato ativo):</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>Loan</strong> — select the relevant loan</li>
-                            <li>• <strong>Amount</strong> — penalty amount in the selected currency</li>
-                            <li>• <strong>Date</strong> — penalty date</li>
-                            <li>• <strong>Reason</strong> — Late Payment / Missed Payment / Early Termination / Other</li>
-                            <li>• <strong>Notes</strong> — additional details</li>
+                            <li>• <strong>Contrato</strong> — escolha o contrato da multa</li>
+                            <li>• <strong>Valor</strong> — valor da multa na moeda selecionada</li>
+                            <li>• <strong>Data</strong> — data da multa</li>
+                            <li>• <strong>Motivo</strong> — Atraso / Parcela não paga / Encerramento antecipado / Outro</li>
+                            <li>• <strong>Observações</strong> — detalhes adicionais</li>
                         </ul>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Manage Penalties</h5>
-                        <p>Each penalty can be:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Gerenciar as multas</h5>
+                        <p>Cada multa pode ser:</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>Paid</strong> (green button) — marked as paid</li>
-                            <li>• <strong>Waived</strong> (grey button) — cancelled / forgiven</li>
+                            <li>• <strong>Paga</strong> (botão verde) — marcada como paga</li>
+                            <li>• <strong>Perdoada</strong> (botão cinza) — cancelada / abonada</li>
                         </ul>
                         <div class="help-tip mt-2">
-                            Total pending penalties are shown on the client profile and in the profile summary.
+                            O total de multas pendentes aparece na ficha do cliente e no resumo da ficha.
                         </div>
                     </div>
                     <div class="help-tip">
-                        Note: penalties are separate fees from the loan. They do not automatically affect the loan balance and are managed manually.
+                        Atenção: as multas são cobranças separadas do contrato. Elas não mexem sozinhas no saldo do contrato e são controladas manualmente.
                     </div>
                 </div>
             `
@@ -291,20 +295,20 @@ const HelpPage = {
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Calendar View</h5>
-                        <p>The calendar visually shows all days when payments are due. Days with collections have an <strong>orange dot</strong> and show the client count on hover.</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Visão do calendário</h5>
+                        <p>O calendário mostra todos os dias com vencimento. Os dias com cobrança têm um <strong>ponto laranja</strong> e mostram a quantidade de clientes ao passar o mouse.</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>Today</strong> — colored circle (current theme)</li>
-                            <li>• <strong>Orange dot</strong> — day with collections due</li>
-                            <li>• Click a day → shows the list of clients to collect that day</li>
+                            <li>• <strong>Hoje</strong> — círculo colorido (na cor do tema atual)</li>
+                            <li>• <strong>Ponto laranja</strong> — dia com cobrança vencendo</li>
+                            <li>• Clique em um dia → mostra a lista de clientes para cobrar naquele dia</li>
                         </ul>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Navigation</h5>
-                        <p>Use the <strong>◄ ►</strong> arrows to navigate between months. Click a client in the day detail to go directly to their loan.</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Navegação</h5>
+                        <p>Use as setas <strong>◄ ►</strong> para andar entre os meses. Clique em um cliente no detalhe do dia para ir direto ao contrato dele.</p>
                     </div>
                     <div class="help-tip">
-                        <strong>Tip:</strong> The calendar is based on unpaid amortization installments. Fully paid installments are hidden, and partial payments show only the remaining amount to collect.
+                        <strong>Dica:</strong> o calendário se baseia nas parcelas do carnê ainda não pagas. Parcela quitada some da agenda, e pagamento parcial mostra só o valor que falta cobrar.
                     </div>
                 </div>
             `
@@ -316,28 +320,28 @@ const HelpPage = {
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">How It Works</h5>
-                        <p>When an existing client (the "referrer") recommends a new client (the "referred") who takes a loan, a commission is automatically generated for the referrer.</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Como funciona</h5>
+                        <p>Quando um cliente já cadastrado (quem indicou) indica um cliente novo (o indicado) e esse indicado fecha um contrato, o sistema gera a comissão de quem indicou automaticamente.</p>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Configuration</h5>
-                        <p>In Settings → Juros padrão e comissão:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Configuração</h5>
+                        <p>Em Ajustes → Juros padrão e comissão:</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• <strong>% of Principal</strong> — commission calculated as a percentage of the new loan capital</li>
-                            <li>• <strong>Valor fixo</strong> — fixed amount per referral in the selected currency</li>
+                            <li>• <strong>% do principal</strong> — comissão calculada como percentual do capital do novo contrato</li>
+                            <li>• <strong>Valor fixo</strong> — valor fixo por indicação, na moeda selecionada</li>
                         </ul>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Managing Commissions</h5>
-                        <p>The "Comissões de indicação" page (left menu) shows all commissions with:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Gerenciar as comissões</h5>
+                        <p>A página "Comissões de indicação" (menu da esquerda) mostra todas as comissões com:</p>
                         <ul class="mt-2 space-y-1 ml-4">
-                            <li>• The referrer and referred client names</li>
-                            <li>• The relevant loan and commission amount</li>
-                            <li>• <strong>"Pay"</strong> button to mark as paid</li>
+                            <li>• Os nomes de quem indicou e do indicado</li>
+                            <li>• O contrato e o valor da comissão</li>
+                            <li>• Botão <strong>"Pagar"</strong> para marcar como paga</li>
                         </ul>
                     </div>
                     <div class="help-tip">
-                        <strong>Tip:</strong> To create a referral link, select "Indicado por" when creating the referred client.
+                        <strong>Dica:</strong> para ligar a indicação, selecione "Indicado por" ao cadastrar o cliente indicado.
                     </div>
                 </div>
             `
@@ -345,52 +349,52 @@ const HelpPage = {
         {
             icon: 'settings',
             color: 'text-gray-500',
-            title: 'Settings — Configuration and Backup',
+            title: 'Ajustes — Configuração e backup',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Company Information</h5>
-                        <p>Configure your company name, contact, and address. This information appears on all PDFs (contracts and receipts). The <strong>logo</strong> appears in the sidebar and on PDFs.</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Dados da empresa</h5>
+                        <p>Cadastre o nome, o contato e o endereço da sua empresa. Essas informações aparecem em todos os PDFs (contratos e recibos). O <strong>logotipo</strong> aparece na barra lateral e nos PDFs.</p>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Loan Default Values</h5>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Valores padrão do contrato</h5>
                         <ul class="mt-1 space-y-1 ml-4">
-                            <li>• <strong>Default Interest Rate</strong> — pre-filled rate in the loan creation form</li>
-                            <li>• <strong>Tipo de juros</strong> — Fixed or Declining pre-selected</li>
-                            <li>• <strong>Commission Type/Rate</strong> — settings for referral commissions</li>
+                            <li>• <strong>Taxa de juros padrão</strong> — taxa já preenchida no formulário de novo contrato</li>
+                            <li>• <strong>Tipo de juros</strong> — Fixa ou Saldo decrescente, já selecionado</li>
+                            <li>• <strong>Tipo e taxa da comissão</strong> — configuração das comissões de indicação</li>
                         </ul>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Excel Export</h5>
-                        <p>Generates a <code>.xlsx</code> file with 4 tabs: Clients, Loans, Payments, Comissões de indicação. The file opens automatically and is saved in <code>~/Library/Application Support/PrazoCerto/exports/</code></p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Exportação para Excel</h5>
+                        <p>Gera um arquivo <code>.xlsx</code> com 4 abas: Clientes, Contratos, Pagamentos e Comissões de indicação. O arquivo abre sozinho e fica salvo em <code>~/Library/Application Support/PrazoCerto/exports/</code></p>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Local Backup</h5>
-                        <p>Creates 3 files in <code>~/Library/Application Support/PrazoCerto/backups/</code>:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Backup local</h5>
+                        <p>Cria 3 arquivos em <code>~/Library/Application Support/PrazoCerto/backups/</code>:</p>
                         <ul class="mt-1 space-y-1 ml-4">
-                            <li>• <code>.db</code> — copy of the SQLite database</li>
-                            <li>• <code>.xlsx</code> — full Excel export</li>
-                            <li>• <code>.json</code> — raw export of all data</li>
+                            <li>• <code>.db</code> — cópia do banco de dados SQLite</li>
+                            <li>• <code>.xlsx</code> — exportação completa para Excel</li>
+                            <li>• <code>.json</code> — exportação bruta de todos os dados</li>
                         </ul>
-                        <p class="mt-2">Use <strong>Restore</strong> to restore a local backup. The app creates a fresh safety backup before replacing the current profile database.</p>
+                        <p class="mt-2">Use <strong>Restaurar</strong> para voltar a um backup local. Antes de trocar o banco do perfil atual, o app cria um backup de segurança novo.</p>
                         <div class="help-tip mt-2">
-                            A backup is created automatically every time the application closes.
+                            Um backup é criado automaticamente toda vez que o aplicativo fecha.
                         </div>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Google Drive (Cloud Sync)</h5>
-                        <p>To enable Google Drive sync:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Google Drive (sincronização na nuvem)</h5>
+                        <p>Para ativar a sincronização com o Google Drive:</p>
                         <ol class="mt-1 space-y-1 ml-4 list-decimal list-inside">
-                            <li>Create a project in <a href="https://console.cloud.google.com" class="text-blue-500 underline" onclick="App.api && App.api('open_url', 'https://console.cloud.google.com')">Google Cloud Console</a></li>
-                            <li>Enable the Google Drive API</li>
-                            <li>Download the <code>credentials.json</code> file</li>
-                            <li>Place it in the "Data" folder ("Open Data Folder" button)</li>
-                            <li>Click "Sync to Drive" — an authorization window will open</li>
+                            <li>Crie um projeto no <a href="https://console.cloud.google.com" class="text-blue-500 underline" onclick="App.api && App.api('open_url', 'https://console.cloud.google.com')">Google Cloud Console</a></li>
+                            <li>Ative a API do Google Drive</li>
+                            <li>Baixe o arquivo <code>credentials.json</code></li>
+                            <li>Coloque o arquivo na pasta de dados (botão "Abrir pasta de dados")</li>
+                            <li>Clique em "Sincronizar com o Drive" — uma janela de autorização vai abrir</li>
                         </ol>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Demo Mode</h5>
-                        <p>The application opens on an empty personal database. Use <strong>Testar demo</strong> in the top-right toolbar to temporarily load fictitious data. Leaving the demo returns to the personal database, and restarting the application always starts outside demo mode.</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Modo demonstração</h5>
+                        <p>O aplicativo abre em um banco pessoal vazio. Use <strong>Testar demo</strong> na barra superior, à direita, para carregar dados fictícios por um tempo. Ao sair da demo, você volta ao banco pessoal, e ao reabrir o aplicativo ele sempre começa fora do modo demonstração.</p>
                     </div>
                 </div>
             `
@@ -398,17 +402,17 @@ const HelpPage = {
         {
             icon: 'calculator',
             color: 'text-indigo-500',
-            title: 'Floating Calculator',
+            title: 'Calculadora flutuante',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
-                    <p>The calculator is accessible from the calculator icon in the header and opens above the current view.</p>
+                    <p>A calculadora fica no ícone de calculadora do topo da tela e abre por cima da tela atual.</p>
                     <ul class="space-y-1 ml-4">
-                        <li>• <strong>Move</strong> — click and drag on the top bar</li>
-                        <li>• <strong>Close</strong> — ✕ button top right</li>
-                        <li>• Supports standard operations: +, −, ×, ÷</li>
+                        <li>• <strong>Mover</strong> — clique e arraste pela barra de cima</li>
+                        <li>• <strong>Fechar</strong> — botão ✕ no canto superior direito</li>
+                        <li>• Faz as operações básicas: +, −, ×, ÷</li>
                     </ul>
                     <div class="help-tip">
-                        <strong>Tip:</strong> Use the calculator to check amounts while entering data without leaving the current screen.
+                        <strong>Dica:</strong> use a calculadora para conferir valores enquanto lança os dados, sem sair da tela atual.
                     </div>
                 </div>
             `
@@ -416,57 +420,57 @@ const HelpPage = {
         {
             icon: 'file-text',
             color: 'text-rose-500',
-            title: 'PDF Generation — Contracts & Receipts',
+            title: 'Geração de PDF — Contratos e recibos',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Loan Contract</h5>
-                        <p>In the Loan Detail → <strong>"PDF Contract"</strong> button. The contract includes:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Contrato do empréstimo</h5>
+                        <p>No detalhe do contrato → botão <strong>"Contrato em PDF"</strong>. O contrato traz:</p>
                         <ul class="mt-1 space-y-1 ml-4">
-                            <li>• Header with logo and company info</li>
-                            <li>• Client and loan information</li>
-                            <li>• Full amortization schedule</li>
-                            <li>• Signature area</li>
+                            <li>• Cabeçalho com logotipo e dados da empresa</li>
+                            <li>• Dados do cliente e do contrato</li>
+                            <li>• Carnê de amortização completo</li>
+                            <li>• Área de assinatura</li>
                         </ul>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Payment Receipt</h5>
-                        <p>Use the receipt icon on a payment to generate payment details, remaining balance, and loan information.</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Recibo de pagamento</h5>
+                        <p>Use o ícone de recibo em um pagamento para gerar os detalhes do pagamento, o saldo restante e os dados do contrato.</p>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Print Center</h5>
-                        <p>In the client profile → <strong>"Print Client Documents"</strong> button. Allows you to:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Central de impressão</h5>
+                        <p>Na ficha do cliente → botão <strong>"Imprimir documentos do cliente"</strong>. Permite:</p>
                         <ul class="mt-1 space-y-1 ml-4">
-                            <li>• Select multiple documents to print as a batch</li>
-                            <li>• Contracts for all loans + payment receipts</li>
-                            <li>• Click "Print Selected" to open all PDFs at once</li>
+                            <li>• Selecionar vários documentos para imprimir de uma vez</li>
+                            <li>• Contratos de todos os empréstimos + recibos de pagamento</li>
+                            <li>• Clicar em "Imprimir selecionados" para abrir todos os PDFs de uma vez</li>
                         </ul>
                     </div>
-                    <p class="text-xs text-gray-400 dark:text-slate-500">All PDFs are saved in: <code>~/Library/Application Support/PrazoCerto/pdfs/</code></p>
+                    <p class="text-xs text-gray-400 dark:text-slate-500">Todos os PDFs ficam salvos em: <code>~/Library/Application Support/PrazoCerto/pdfs/</code></p>
                 </div>
             `
         },
         {
             icon: 'palette',
             color: 'text-pink-500',
-            title: 'Color Themes and Interface',
+            title: 'Temas de cor e interface',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Dark / Modo claro</h5>
-                        <p><i data-lucide="moon" class="w-3 h-3 inline"></i> / <i data-lucide="sun" class="w-3 h-3 inline"></i> button in the top bar. Preference saved automatically.</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Modo escuro / Modo claro</h5>
+                        <p>Botão <i data-lucide="moon" class="w-3 h-3 inline"></i> / <i data-lucide="sun" class="w-3 h-3 inline"></i> na barra superior. A preferência fica salva automaticamente.</p>
                     </div>
                     <div>
-                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Color Themes</h5>
-                        <p>5 themes available in Settings → Appearance:</p>
+                        <h5 class="font-semibold mb-2 text-gray-800 dark:text-white">Temas de cor</h5>
+                        <p>5 temas disponíveis em Ajustes → Aparência:</p>
                         <div class="flex items-center gap-3 mt-2 flex-wrap">
-                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-blue-500 inline-block"></span> Blue (default)</div>
-                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-purple-500 inline-block"></span> Purple</div>
-                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-emerald-500 inline-block"></span> Emerald</div>
-                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-rose-500 inline-block"></span> Rose</div>
-                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-amber-500 inline-block"></span> Amber</div>
+                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-blue-500 inline-block"></span> Azul (padrão)</div>
+                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-purple-500 inline-block"></span> Roxo</div>
+                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-emerald-500 inline-block"></span> Verde-esmeralda</div>
+                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-rose-500 inline-block"></span> Rosa</div>
+                            <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-amber-500 inline-block"></span> Âmbar</div>
                         </div>
-                        <p class="mt-2">The theme instantly changes the color of buttons, sidebar, calendar and focused inputs.</p>
+                        <p class="mt-2">O tema muda na hora a cor dos botões, da barra lateral, do calendário e dos campos em foco.</p>
                     </div>
                 </div>
             `
@@ -474,14 +478,14 @@ const HelpPage = {
         {
             icon: 'shield-check',
             color: 'text-emerald-500',
-            title: 'Risk, Guarantors, Collateral & Collectors',
+            title: 'Risco, fiadores, garantias e cobradores',
             content: `
                 <div class="space-y-4 text-sm text-gray-600 dark:text-slate-400">
-                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">Guarantors and Collateral</h5><p>Add guarantors and co-makers from a loan profile, capture their signature, and register pledged assets with valuation, serial or plate number, and lifecycle status.</p></div>
-                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">Repayment Frequency and Effective APR</h5><p>New loans can use daily, weekly, every-two-weeks or monthly schedules. Processing fees, insurance fees and upfront interest reduce net disbursement; Effective APR reflects the real dated cash flows.</p></div>
-                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">Automatic Penalties</h5><p>Enable them in Settings. The engine waits for the grace period and creates at most one penalty per overdue installment. A principal-based cap can limit total automatic penalties.</p></div>
-                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">PAR and Aging</h5><p>The dashboard reports outstanding principal by aging bucket, PAR 1/30/60/90, portfolio yield and recovery after a loan was marked defaulted.</p></div>
-                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">Collectors</h5><p>Create collectors in Settings and assign them when creating a loan. Their managed principal, collections, overdue amount and average APR appear on the dashboard.</p></div>
+                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">Fiadores e garantias</h5><p>Cadastre fiadores e avalistas na ficha do contrato, colha a assinatura deles e registre os bens dados em garantia com valor de avaliação, número de série ou placa e a situação do bem.</p></div>
+                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">Frequência de pagamento e custo efetivo</h5><p>Contratos novos podem ter parcelas diárias, semanais, quinzenais ou mensais. Taxas de abertura, seguro e juros cobrados na frente reduzem o valor líquido liberado; o custo efetivo mostra a taxa real, considerando as datas de cada fluxo.</p></div>
+                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">Multas automáticas</h5><p>Ative em Ajustes. O sistema espera o prazo de carência e cria no máximo uma multa por parcela atrasada. Um teto sobre o principal pode limitar o total das multas automáticas.</p></div>
+                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">Carteira em risco e envelhecimento</h5><p>O painel mostra o principal em aberto por faixa de atraso, a carteira em risco (PAR 1/30/60/90), o rendimento da carteira e o que foi recuperado depois que um contrato foi marcado como inadimplente.</p></div>
+                    <div><h5 class="font-semibold text-gray-800 dark:text-white mb-1">Cobradores</h5><p>Cadastre os cobradores em Ajustes e atribua cada contrato a um cobrador na criação. O principal sob gestão, o total cobrado, o valor em atraso e a taxa média de cada cobrador aparecem no painel.</p></div>
                 </div>
             `
         },
@@ -501,7 +505,7 @@ const HelpPage = {
         content.innerHTML = `
             <div class="max-w-3xl mx-auto pb-8">
 
-                <!-- Hero Banner -->
+                <!-- Banner principal -->
                 <div class="glass-card p-6 mb-6 border border-blue-100 dark:border-blue-900/30">
                     <div class="flex items-center gap-4">
                         <div class="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0"
@@ -517,14 +521,14 @@ const HelpPage = {
                     </div>
                 </div>
 
-                <!-- Search -->
+                <!-- Busca -->
                 <div class="relative mb-5">
                     <i data-lucide="search" class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
-                    <input type="text" id="help-search" class="input pl-11" placeholder="Search help..."
+                    <input type="text" id="help-search" class="input pl-11" placeholder="Buscar na ajuda..."
                            oninput="HelpPage.search(this.value)">
                 </div>
 
-                <!-- Accordion Sections -->
+                <!-- Seções em acordeão -->
                 <div id="help-sections" class="space-y-2">
                     ${sections.map((s, i) => `
                         <div class="help-section glass-card" id="help-sec-${i}">
@@ -547,12 +551,12 @@ const HelpPage = {
                     `).join('')}
                 </div>
 
-                <!-- Footer tip -->
+                <!-- Dica do rodapé -->
                 <div class="mt-6 p-4 rounded-xl bg-gray-50 dark:bg-slate-800/40 text-center">
                     <p class="text-xs text-gray-400 dark:text-slate-500">
                         <i data-lucide="info" class="w-3 h-3 inline mr-1"></i>
-                        Need more help? Check the source code or contact the developer.
-                        Version ${new Date().getFullYear()} · ${App.appName}
+                        Precisa de mais ajuda? Consulte o código-fonte ou fale com o desenvolvedor.
+                        Versão ${new Date().getFullYear()} · ${App.appName}
                     </p>
                 </div>
             </div>
@@ -579,7 +583,7 @@ const HelpPage = {
             const match = !q || text.includes(q);
             sec.style.display = match ? '' : 'none';
 
-            // Auto-open matching sections when searching
+            // Abre sozinho as seções que combinam com a busca
             if (q && match) {
                 const body = document.getElementById(`help-body-${i}`);
                 const header = document.querySelector(`#help-sec-${i} .help-section-header`);

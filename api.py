@@ -5,6 +5,7 @@ All methods are callable from JavaScript as pywebview.api.<method_name>()
 """
 
 import os
+import re
 import sys
 import hmac
 import secrets
@@ -19,7 +20,7 @@ import webbrowser
 import traceback
 import threading
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from dateutil.relativedelta import relativedelta
 
@@ -51,7 +52,21 @@ from excel_export import export_all_to_excel, export_selective
 from backup import (
     backup_local, get_backup_status, list_backups,
     sync_to_drive, open_drive_folder, is_drive_configured, check_internet,
-    restore_local_backup
+    restore_local_backup, run_scheduled_backup, verify_backup_restore
+)
+from reconciliation import (
+    CONFIDENCE_LABELS as RECON_CONFIDENCE_LABELS,
+    build_sample_statement as recon_build_sample_statement,
+    dedup_keys as recon_dedup_keys,
+    match_transaction as recon_match_transaction,
+    parse_statement as recon_parse_statement,
+    to_cents as recon_to_cents,
+)
+from collection_whatsapp import (
+    DEFAULT_TEMPLATES, SITUATIONS, SITUATION_LABELS,
+    build_pix_payload, build_variables, classify_situation, days_overdue,
+    normalize_phone_br, pix_txid_for, render_template, validate_phone_br,
+    whatsapp_link,
 )
 
 PDF_DIR = os.path.join(APP_SUPPORT_DIR, "pdfs")
@@ -86,7 +101,7 @@ def _hash_profile_password(password, salt=None, iterations=PASSWORD_HASH_ITERATI
     """Hash a profile password with PBKDF2 and return a portable encoded value."""
     raw_password = str(password or "")
     if not raw_password:
-        raise ValueError("Password is required.")
+        raise ValueError("A senha é obrigatória.")
     salt = salt or secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac(
         "sha256",
@@ -162,7 +177,7 @@ def _camera_worker(title, queue):
     try:
         cap = cv2.VideoCapture(0)
         if not cap.isOpened():
-            queue.put({"success": False, "error": "No camera detected from OS level."})
+            queue.put({"success": False, "error": "Nenhuma câmera detectada pelo sistema."})
             return
             
         cv2.namedWindow(title, cv2.WINDOW_NORMAL)
@@ -175,7 +190,7 @@ def _camera_worker(title, queue):
                 break
                 
             display_frame = frame.copy()
-            cv2.putText(display_frame, "SPACE=Capture, ESC=Cancel", (20, 40),
+            cv2.putText(display_frame, "ESPAÇO=Capturar, ESC=Cancelar", (20, 40),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
             cv2.imshow(title, display_frame)
             
@@ -197,10 +212,10 @@ def _camera_worker(title, queue):
             b64_str = base64.b64encode(buffer).decode('utf-8')
             queue.put({"success": True, "b64": b64_str})
         else:
-            queue.put({"success": False, "error": "Capture cancelled by user."})
+            queue.put({"success": False, "error": "Captura cancelada."})
 
     except Exception as e:
-        queue.put({"success": False, "error": f"OpenCV Error: {e}"})
+        queue.put({"success": False, "error": f"Erro da câmera: {e}"})
 
 
 class Api:
@@ -235,7 +250,7 @@ class Api:
             return {
                 "success": False,
                 "auth_required": True,
-                "error": "Unlock this profile to continue.",
+                "error": "Desbloqueie este perfil para continuar.",
             }
 
         return authentication_required
@@ -419,7 +434,7 @@ class Api:
             except Exception as e:
                 app_logger.log_exception("toggle_demo_mode > generate_demo_data", e)
                 return {"success": False, "demo_active": True, "error": str(e)}
-        app_logger.info("Demo mode set to: %s", enabled)
+        app_logger.info("Modo demonstração: %s", "ligado" if enabled else "desligado")
         return {
             "success": True,
             "demo_active": enabled,
@@ -434,12 +449,13 @@ class Api:
         Safe to call only when demo mode is active.
         """
         if not self._is_demo:
-            return {"success": False, "error": "Demo mode must be active to reset demo data."}
+            return {"success": False, "error": "O modo demonstração precisa estar ativo para reiniciar os dados de demonstração."}
         try:
             conn = get_connection()
             c = conn.cursor()
             # Delete in order (foreign keys)
             for table in [
+                'reconciliation_matches', 'bank_transactions', 'bank_imports',
                 'payment_allocations', 'referral_commissions', 'penalties', 'payments',
                 'amortization_schedule', 'documents', 'guarantors', 'collateral',
                 'loans', 'clients', 'collectors', 'audit_events',
@@ -449,6 +465,7 @@ class Api:
             c.execute(
                 "DELETE FROM sqlite_sequence WHERE name IN "
                 "('loans','payments','amortization_schedule','penalties','documents',"
+                "'bank_imports','bank_transactions','reconciliation_matches',"
                 "'referral_commissions','payment_allocations','guarantors','collateral',"
                 "'collectors','audit_events')"
             )
@@ -488,7 +505,7 @@ class Api:
         """Open a URL (http/https) or mailto: link via the system default app."""
         try:
             if not url or not (url.startswith('http://') or url.startswith('https://') or url.startswith('mailto:')):
-                return {"success": False, "error": "Invalid URL"}
+                return {"success": False, "error": "Endereço inválido"}
             webbrowser.open(url)
             return {"success": True}
         except Exception as e:
@@ -878,24 +895,24 @@ class Api:
 
             rating = int(data.get("rating", 3))
             if rating < 1 or rating > 5:
-                raise ValueError("Client rating must be between 1 and 5.")
+                raise ValueError("A avaliação do cliente deve ficar entre 1 e 5.")
             monthly_income = float(data.get("monthly_income") or 0)
             if not math.isfinite(monthly_income) or monthly_income < 0:
-                raise ValueError("Monthly income cannot be negative.")
+                raise ValueError("A renda mensal não pode ser negativa.")
             date_of_birth = str(data.get("date_of_birth") or "").strip()
             if date_of_birth:
                 parsed_birth = datetime.strptime(date_of_birth, "%Y-%m-%d")
                 if parsed_birth.date() > datetime.now().date():
-                    raise ValueError("Date of birth cannot be in the future.")
+                    raise ValueError("A data de nascimento não pode estar no futuro.")
             gender = str(data.get("gender") or "").strip().lower()
             if gender not in {"", "female", "male", "non_binary", "prefer_not_to_say"}:
-                raise ValueError("Invalid gender value.")
+                raise ValueError("Valor de sexo inválido.")
 
             referred_by = data.get("referred_by") or None
             if referred_by:
                 c.execute("SELECT id FROM clients WHERE id = ?", (referred_by,))
                 if not c.fetchone():
-                    raise ValueError("Referring client was not found.")
+                    raise ValueError("Cliente que indicou não encontrado.")
 
             client_id = generate_client_id()
             c.execute("""
@@ -947,33 +964,33 @@ class Api:
             c = conn.cursor()
             data = dict(data or {})
             if "first_name" in data and not str(data["first_name"] or "").strip():
-                raise ValueError("First name is required.")
+                raise ValueError("O nome é obrigatório.")
             if "last_name" in data and not str(data["last_name"] or "").strip():
-                raise ValueError("Last name is required.")
+                raise ValueError("O sobrenome é obrigatório.")
             if "date_of_birth" in data and data.get("date_of_birth"):
                 parsed_birth = datetime.strptime(str(data["date_of_birth"]), "%Y-%m-%d")
                 if parsed_birth.date() > datetime.now().date():
-                    raise ValueError("Date of birth cannot be in the future.")
+                    raise ValueError("A data de nascimento não pode estar no futuro.")
             if "gender" in data and str(data.get("gender") or "").lower() not in {
                 "", "female", "male", "non_binary", "prefer_not_to_say"
             }:
-                raise ValueError("Invalid gender value.")
+                raise ValueError("Valor de sexo inválido.")
             if "monthly_income" in data:
                 income = float(data.get("monthly_income") or 0)
                 if not math.isfinite(income) or income < 0:
-                    raise ValueError("Monthly income cannot be negative.")
+                    raise ValueError("A renda mensal não pode ser negativa.")
                 data["monthly_income"] = income
             if "rating" in data:
                 rating = int(data["rating"])
                 if rating < 1 or rating > 5:
-                    raise ValueError("Client rating must be between 1 and 5.")
+                    raise ValueError("A avaliação do cliente deve ficar entre 1 e 5.")
                 data["rating"] = rating
             if data.get("referred_by"):
                 if data["referred_by"] == client_id:
-                    raise ValueError("A client cannot refer themselves.")
+                    raise ValueError("Um cliente não pode indicar a si mesmo.")
                 c.execute("SELECT id FROM clients WHERE id = ?", (data["referred_by"],))
                 if not c.fetchone():
-                    raise ValueError("Referring client was not found.")
+                    raise ValueError("Cliente que indicou não encontrado.")
 
             fields = []
             values = []
@@ -981,7 +998,7 @@ class Api:
                 'first_name', 'last_name', 'address', 'address_detail', 'contact', 'email',
                 'rating', 'referred_by', 'notes', 'photo_path', 'id_photo_path',
                 'monthly_income', 'social_media', 'id_number', 'date_of_birth',
-                'employer', 'occupation', 'gender', 'cpf',
+                'employer', 'occupation', 'gender', 'cpf', 'whatsapp_opt_in',
             ]
             for key in allowed:
                 if key in data:
@@ -989,12 +1006,14 @@ class Api:
                     value = data[key]
                     if key == "cpf":
                         value = format_cpf(value)
+                    if key == "whatsapp_opt_in":
+                        value = 1 if value in (1, True, "1", "true") else 0
                     values.append(value if value != '' else (None if key == 'referred_by' else ''))
             fields.append("updated_at = ?")
             values.extend([datetime.now().isoformat(), client_id])
             c.execute(f"UPDATE clients SET {', '.join(fields)} WHERE id = ?", values)
             if c.rowcount == 0:
-                raise ValueError("Client not found.")
+                raise ValueError("Cliente não encontrado.")
             self._audit_event(c, "client_updated", "client", client_id, {
                 "fields": sorted(data.keys())
             })
@@ -1071,12 +1090,12 @@ class Api:
 
             client_id = str(client_id or "").strip()
             if not client_id:
-                raise ValueError("Please select a client before creating a loan.")
+                raise ValueError("Selecione um cliente antes de criar o contrato.")
 
             c.execute("SELECT id, referred_by FROM clients WHERE id = ?", (client_id,))
             client = c.fetchone()
             if not client:
-                raise ValueError("Client not found. Please select an existing client.")
+                raise ValueError("Cliente não encontrado. Please select an existing client.")
 
             new_principal = float(principal)
             rate = float(rate)
@@ -1087,19 +1106,19 @@ class Api:
             insurance_fee = float(insurance_fee or 0)
             interest_deducted_upfront = bool(interest_deducted_upfront)
             if not math.isfinite(new_principal) or new_principal <= 0:
-                raise ValueError("Principal must be greater than zero.")
+                raise ValueError("O valor principal deve ser maior que zero.")
             if not math.isfinite(rate) or rate < 0:
-                raise ValueError("Interest rate cannot be negative.")
+                raise ValueError("A taxa de juros não pode ser negativa.")
             if term_months < 1 or term_months > 120:
-                raise ValueError("Loan term must be between 1 and 120 months.")
+                raise ValueError("O prazo deve ficar entre 1 e 120 meses.")
             if interest_type not in {"fixed", "declining"}:
-                raise ValueError("Interest type must be fixed or declining.")
+                raise ValueError("O tipo de juros deve ser fixo ou sobre saldo decrescente.")
             if repayment_frequency not in {"daily", "weekly", "biweekly", "monthly"}:
-                raise ValueError("Invalid repayment frequency.")
+                raise ValueError("Frequência de pagamento inválida.")
             if not math.isfinite(processing_fee) or processing_fee < 0:
-                raise ValueError("Processing fee cannot be negative.")
+                raise ValueError("A taxa de cadastro não pode ser negativa.")
             if not math.isfinite(insurance_fee) or insurance_fee < 0:
-                raise ValueError("Insurance fee cannot be negative.")
+                raise ValueError("O seguro não pode ser negativo.")
             datetime.strptime(start_date, "%Y-%m-%d")
 
             normalized_collector_id = None
@@ -1107,7 +1126,7 @@ class Api:
                 normalized_collector_id = int(collector_id)
                 c.execute("SELECT id FROM collectors WHERE id = ? AND active = 1", (normalized_collector_id,))
                 if not c.fetchone():
-                    raise ValueError("Selected collector was not found or is inactive.")
+                    raise ValueError("Cobrador selecionado não encontrado ou inativo.")
 
             rollover_amount = 0.0
             cash_given_to_client = new_principal  # default: full principal is cash
@@ -1121,13 +1140,13 @@ class Api:
                 )
                 old_loan = c.fetchone()
                 if not old_loan:
-                    raise ValueError("Original loan not found for this client.")
+                    raise ValueError("Contrato original não encontrado para este cliente.")
                 if old_loan["status"] != "active":
-                    raise ValueError("Only active loans can be refinanced.")
+                    raise ValueError("Só contratos ativos podem ser refinanciados.")
 
                 paid_count = self._fully_paid_installment_count(c, rollover_id)
                 if renewal_mode and paid_count < 3:
-                    raise ValueError("Renewal requires at least 3 fully paid installments on the active loan.")
+                    raise ValueError("A renovação exige pelo menos 3 parcelas totalmente pagas no contrato ativo.")
 
                 total_due_old = _loan_repayment_total(old_loan)
                 c.execute("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE loan_id = ? AND voided_at IS NULL",
@@ -1160,7 +1179,7 @@ class Api:
                 repayment_frequency, interest_deducted_upfront,
             )
             if not schedule:
-                raise ValueError("Could not generate amortization schedule.")
+                raise ValueError("Não foi possível gerar o carnê de parcelas.")
 
             # Insert loan
             c.execute("""
@@ -1220,10 +1239,10 @@ class Api:
                     continue
                 collateral_type = str(item.get("collateral_type") or "other").strip().lower()
                 if collateral_type not in {"vehicle", "real_estate", "equipment", "jewelry", "electronics", "other"}:
-                    raise ValueError("Invalid collateral type.")
+                    raise ValueError("Tipo de garantia inválido.")
                 estimated_value = float(item.get("estimated_value") or 0)
                 if not math.isfinite(estimated_value) or estimated_value < 0:
-                    raise ValueError("Collateral value cannot be negative.")
+                    raise ValueError("O valor da garantia não pode ser negativo.")
                 c.execute("""
                     INSERT INTO collateral
                         (loan_id, client_id, description, collateral_type,
@@ -1401,14 +1420,14 @@ class Api:
         """Update a loan's status."""
         normalized_status = str(status or "").strip().lower()
         if normalized_status not in {"active", "paid", "defaulted", "refinanced"}:
-            return {"success": False, "error": "Invalid loan status."}
+            return {"success": False, "error": "Situação do contrato inválida."}
         conn = get_connection()
         try:
             c = conn.cursor()
             c.execute("SELECT * FROM loans WHERE id = ?", (int(loan_id),))
             loan = c.fetchone()
             if not loan:
-                return {"success": False, "error": "Loan not found."}
+                return {"success": False, "error": "Contrato não encontrado."}
             if normalized_status == "defaulted" and loan["status"] != "defaulted":
                 c.execute("""
                     SELECT COALESCE(SUM(amount), 0) FROM payments
@@ -1441,7 +1460,7 @@ class Api:
             return {"success": True, "status": normalized_status}
         except (TypeError, ValueError):
             conn.rollback()
-            return {"success": False, "error": "Invalid loan identifier."}
+            return {"success": False, "error": "Identificador do contrato inválido."}
         finally:
             conn.close()
 
@@ -1460,16 +1479,16 @@ class Api:
             loan_id = int(loan_id)
             additional_months = int(additional_months)
             if additional_months < 1 or additional_months > 60:
-                return {"success": False, "error": "Additional months must be between 1 and 60."}
+                return {"success": False, "error": "Os meses adicionais devem ficar entre 1 e 60."}
 
             # Get loan details
             c.execute("SELECT * FROM loans WHERE id = ?", (loan_id,))
             loan = dict_from_row(c.fetchone())
             if not loan:
-                return {"success": False, "error": "Loan not found"}
+                return {"success": False, "error": "Contrato não encontrado"}
 
             if loan['status'] != 'active':
-                return {"success": False, "error": "Only active loans can be extended"}
+                return {"success": False, "error": "Só contratos ativos podem ser prorrogados."}
 
             c.execute("""
                 SELECT
@@ -1486,14 +1505,14 @@ class Api:
             """, (loan_id,))
             schedule_rows = rows_to_list(c.fetchall())
             if not schedule_rows:
-                return {"success": False, "error": "Loan has no amortization schedule."}
+                return {"success": False, "error": "O contrato não tem carnê de parcelas."}
 
             open_rows = [
                 row for row in schedule_rows
                 if float(row["allocated"]) < float(row["total_due"]) - 0.005
             ]
             if not open_rows:
-                return {"success": False, "error": "Loan is already fully paid."}
+                return {"success": False, "error": "O contrato já está totalmente pago."}
 
             remaining_principal = 0.0
             remaining_interest = 0.0
@@ -1583,7 +1602,7 @@ class Api:
             schedule_total = float(c.fetchone()[0])
             contract_total = _loan_repayment_total(loan)
             if abs(schedule_total - contract_total) > 0.01:
-                raise ValueError("Extended schedule does not reconcile with the loan total.")
+                raise ValueError("O carnê prorrogado não confere com o total do contrato.")
 
             self._audit_event(c, "loan_extended", "loan", loan_id, {
                 "additional_months": additional_months,
@@ -1782,7 +1801,7 @@ class Api:
             amount = float(amount)
             method = _normalize_payment_method(method)
             if not math.isfinite(amount) or amount <= 0:
-                raise ValueError("Payment amount must be greater than zero.")
+                raise ValueError("O valor do pagamento deve ser maior que zero.")
             datetime.strptime(payment_date, "%Y-%m-%d")
 
             # Check the loan and outstanding balance before inserting.
@@ -1792,9 +1811,9 @@ class Api:
             )
             loan = c.fetchone()
             if not loan:
-                raise ValueError("Loan not found.")
+                raise ValueError("Contrato não encontrado.")
             if loan["status"] in {"paid", "refinanced"}:
-                raise ValueError(f"Payments cannot be recorded on a {loan['status']} loan.")
+                raise ValueError("Não é possível registrar pagamento em contrato pago ou refinanciado.")
 
             c.execute("""
                 SELECT COALESCE(SUM(amount), 0)
@@ -1804,10 +1823,10 @@ class Api:
             already_paid = float(c.fetchone()[0])
             outstanding = max(0, round(_loan_repayment_total(loan) - already_paid, 2))
             if outstanding <= 0:
-                raise ValueError("Loan is already fully paid.")
+                raise ValueError("O contrato já está totalmente pago.")
             if amount > outstanding + 0.005:
                 raise ValueError(
-                    f"Payment exceeds the outstanding balance of {outstanding:,.2f}."
+                    f"O pagamento passa do saldo em aberto de R$ {outstanding:,.2f}."
                 )
 
             c.execute("""
@@ -1823,7 +1842,7 @@ class Api:
             )
             allocated = float(c.fetchone()[0])
             if abs(allocated - amount) > 0.01:
-                raise ValueError("Payment could not be fully allocated to the loan schedule.")
+                raise ValueError("Não foi possível alocar todo o pagamento nas parcelas.")
 
             self._recompute_loan_status(c, loan_id)
             self._audit_event(c, "payment_recorded", "payment", payment_id, {
@@ -1858,7 +1877,7 @@ class Api:
             payment_id = int(payment_id)
             reason = str(reason or "").strip()
             if len(reason) < 3:
-                return {"success": False, "error": "Void reason is required."}
+                return {"success": False, "error": "Informe o motivo do estorno."}
 
             c.execute("""
                 SELECT id, loan_id, amount, voided_at
@@ -1867,9 +1886,9 @@ class Api:
             """, (payment_id,))
             payment = c.fetchone()
             if not payment:
-                return {"success": False, "error": "Payment not found."}
+                return {"success": False, "error": "Pagamento não encontrado."}
             if payment["voided_at"]:
-                return {"success": False, "error": "Payment is already voided."}
+                return {"success": False, "error": "Este pagamento já foi estornado."}
 
             now = datetime.now().isoformat()
             c.execute("""
@@ -1959,6 +1978,1145 @@ class Api:
         ]
 
     # ═══════════════════════════════════════════════════════════════
+    # COBRANÇA WHATSAPP (copiar e colar) + PIX — Fase 0
+    # ═══════════════════════════════════════════════════════════════
+
+    def _settings_dict(self, cursor):
+        cursor.execute("SELECT key, value FROM settings")
+        return {row["key"]: row["value"] for row in cursor.fetchall()}
+
+    def _collection_templates(self, cursor):
+        cursor.execute(
+            "SELECT situation, text, active FROM message_templates"
+        )
+        saved = {row["situation"]: dict(row) for row in cursor.fetchall()}
+        templates = []
+        for situation in SITUATIONS:
+            row = saved.get(situation)
+            templates.append({
+                "situation": situation,
+                "label": SITUATION_LABELS[situation],
+                "text": row["text"] if row else DEFAULT_TEMPLATES[situation],
+                "active": bool(row["active"]) if row else True,
+                "customized": row is not None,
+            })
+        return templates
+
+    def get_collection_templates(self):
+        """Modelos de mensagem por situação (padrão da loja ou editados)."""
+        conn = get_connection()
+        try:
+            return self._collection_templates(conn.cursor())
+        finally:
+            conn.close()
+
+    def save_collection_templates(self, templates):
+        """Salva os modelos editados pela loja."""
+        try:
+            items = list(templates or [])
+            now = datetime.now().isoformat()
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                for item in items:
+                    situation = str((item or {}).get("situation") or "")
+                    if situation not in SITUATIONS:
+                        raise ValueError(f"Situação de cobrança desconhecida: {situation}")
+                    text = str(item.get("text") or "").strip()
+                    if not text:
+                        raise ValueError(
+                            f"O modelo '{SITUATION_LABELS[situation]}' não pode ficar vazio."
+                        )
+                    cursor.execute("""
+                        INSERT INTO message_templates (situation, text, active, updated_at)
+                        VALUES (?, ?, ?, ?)
+                        ON CONFLICT(situation) DO UPDATE SET
+                            text = excluded.text,
+                            active = excluded.active,
+                            updated_at = excluded.updated_at
+                    """, (situation, text, 1 if item.get("active", True) else 0, now))
+                conn.commit()
+            finally:
+                conn.close()
+            return {"success": True}
+        except (TypeError, ValueError) as exc:
+            return {"success": False, "error": str(exc)}
+
+    def _collection_target(self, cursor, schedule_id=None, loan_id=None,
+                           client_id=None, payment_id=None):
+        """Resolve parcela/cliente/contrato/pagamento para a mensagem."""
+        payment = None
+        if payment_id:
+            cursor.execute("""
+                SELECT p.*, l.client_id AS loan_client_id
+                FROM payments p JOIN loans l ON l.id = p.loan_id
+                WHERE p.id = ? AND p.voided_at IS NULL
+            """, (int(payment_id),))
+            row = cursor.fetchone()
+            if not row:
+                raise ValueError("Pagamento não encontrado.")
+            payment = dict(row)
+            loan_id = payment["loan_id"]
+            if not schedule_id:
+                cursor.execute("""
+                    SELECT schedule_id FROM payment_allocations
+                    WHERE payment_id = ? ORDER BY amount DESC, schedule_id DESC
+                    LIMIT 1
+                """, (int(payment_id),))
+                alloc = cursor.fetchone()
+                schedule_id = alloc["schedule_id"] if alloc else None
+
+        if not schedule_id:
+            # Próxima parcela em aberto do contrato ou do cliente.
+            where = "l.status = 'active'"
+            params = []
+            if loan_id:
+                where += " AND l.id = ?"
+                params.append(int(loan_id))
+            elif client_id:
+                where += " AND l.client_id = ?"
+                params.append(str(client_id))
+            else:
+                raise ValueError("Informe a parcela, o contrato, o cliente ou o pagamento.")
+            cursor.execute(f"""
+                SELECT a.id
+                FROM amortization_schedule a
+                JOIN loans l ON l.id = a.loan_id
+                WHERE {where}
+                  AND COALESCE((
+                      SELECT SUM(pa.amount) FROM payment_allocations pa
+                      JOIN payments p ON p.id = pa.payment_id
+                      WHERE pa.schedule_id = a.id AND p.voided_at IS NULL
+                  ), 0) < a.total_due - 0.005
+                ORDER BY a.due_date ASC, a.month_number ASC
+                LIMIT 1
+            """, tuple(params))
+            row = cursor.fetchone()
+            if not row:
+                raise ValueError("Nenhuma parcela em aberto encontrada para cobrar.")
+            schedule_id = row["id"]
+
+        cursor.execute("""
+            SELECT
+                a.id AS schedule_id, a.loan_id, a.month_number, a.due_date,
+                a.total_due AS scheduled_total_due,
+                l.client_id, l.status AS loan_status, l.total_repayment,
+                l.principal, l.total_interest,
+                cl.first_name, cl.last_name, cl.contact,
+                COALESCE(cl.whatsapp_opt_in, 1) AS whatsapp_opt_in,
+                cl.whatsapp_opt_out_at,
+                (SELECT COUNT(*) FROM amortization_schedule a2
+                 WHERE a2.loan_id = l.id) AS total_installments,
+                COALESCE((
+                    SELECT SUM(pa.amount) FROM payment_allocations pa
+                    JOIN payments p ON p.id = pa.payment_id
+                    WHERE pa.schedule_id = a.id AND p.voided_at IS NULL
+                ), 0) AS schedule_paid,
+                COALESCE((
+                    SELECT SUM(amount) FROM payments
+                    WHERE loan_id = l.id AND voided_at IS NULL
+                ), 0) AS loan_total_paid
+            FROM amortization_schedule a
+            JOIN loans l ON l.id = a.loan_id
+            JOIN clients cl ON cl.id = l.client_id
+            WHERE a.id = ?
+        """, (int(schedule_id),))
+        row = cursor.fetchone()
+        if not row:
+            raise ValueError("Parcela não encontrada.")
+        target = dict(row)
+        target["schedule_outstanding"] = round(
+            max(0.0, float(target["scheduled_total_due"]) - float(target["schedule_paid"])), 2
+        )
+        target["loan_remaining"] = round(
+            max(0.0, _loan_repayment_total(target) - float(target["loan_total_paid"])), 2
+        )
+        target["client_name"] = (
+            f"{target['first_name']} {target['last_name']}".strip()
+        )
+        target["payment"] = payment
+        return target
+
+    def _weekly_collection_count(self, cursor, client_id, today):
+        since = (today - timedelta(days=6)).isoformat()
+        cursor.execute("""
+            SELECT COUNT(*) AS total FROM collection_messages
+            WHERE client_id = ? AND status = 'enviado' AND sent_date >= ?
+        """, (str(client_id), since))
+        return int(cursor.fetchone()["total"])
+
+    def preview_collection_message(self, schedule_id=None, loan_id=None,
+                                   client_id=None, payment_id=None,
+                                   situation=None):
+        """Gera a mensagem pronta (editável na tela) + Pix copia-e-cola.
+
+        Aceita parcela, contrato, cliente (próxima parcela em aberto) ou
+        pagamento (recibo/parcial). Não grava nada: o registro acontece em
+        mark_collection_sent, quando a loja confirma o envio.
+        """
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            target = self._collection_target(
+                cursor, schedule_id=schedule_id, loan_id=loan_id,
+                client_id=client_id, payment_id=payment_id,
+            )
+            settings = self._settings_dict(cursor)
+            templates = {
+                t["situation"]: t for t in self._collection_templates(cursor)
+            }
+            today = date.today()
+            overdue = days_overdue(target["due_date"], today)
+
+            if not situation:
+                if payment_id:
+                    situation = (
+                        "pagamento_parcial"
+                        if target["schedule_outstanding"] > 0.005
+                        else "recibo"
+                    )
+                elif 0 < target["schedule_paid"] < float(target["scheduled_total_due"]) - 0.005:
+                    situation = "pagamento_parcial"
+                else:
+                    situation = classify_situation(target["due_date"], today) or "vence_3_dias"
+            if situation not in SITUATIONS:
+                return {"success": False, "error": f"Situação desconhecida: {situation}"}
+            template = templates[situation]
+            if not template["active"]:
+                return {
+                    "success": False,
+                    "error": f"O modelo '{SITUATION_LABELS[situation]}' está desativado nas configurações.",
+                }
+
+            if situation == "recibo" and target["payment"]:
+                amount = round(float(target["payment"]["amount"]), 2)
+            else:
+                amount = target["schedule_outstanding"]
+            remaining = (
+                target["schedule_outstanding"]
+                if situation == "pagamento_parcial"
+                else target["loan_remaining"]
+            )
+
+            pix_payload = ""
+            pix_error = ""
+            if situation != "recibo":
+                try:
+                    pix_payload = build_pix_payload(
+                        pix_key=settings.get("pix_key", ""),
+                        receiver_name=(
+                            settings.get("pix_receiver_name", "")
+                            or settings.get("company_name", "")
+                        ),
+                        city=settings.get("pix_city", ""),
+                        amount=amount,
+                        txid=pix_txid_for(target["loan_id"], target["schedule_id"]),
+                    )
+                except ValueError as exc:
+                    pix_error = str(exc)
+
+            variables = build_variables(
+                client_name=target["client_name"],
+                shop_name=settings.get("company_name", "") or APP_NAME,
+                amount=amount,
+                due_date=target["due_date"],
+                installment_number=target["month_number"],
+                total_installments=target["total_installments"],
+                overdue_days=overdue,
+                remaining_balance=remaining,
+                pix_key=settings.get("pix_key", ""),
+                pix_payload=pix_payload,
+            )
+            message = render_template(template["text"], variables)
+            weekly_limit = int(settings.get("whatsapp_weekly_limit") or 3)
+            weekly_count = self._weekly_collection_count(
+                cursor, target["client_id"], today
+            )
+            cursor.execute("""
+                SELECT COUNT(*) AS total FROM collection_messages
+                WHERE schedule_id = ? AND situation = ? AND sent_date = ?
+                  AND status = 'enviado'
+            """, (target["schedule_id"], situation, today.isoformat()))
+            sent_today = int(cursor.fetchone()["total"]) > 0
+            opted_out = not bool(target["whatsapp_opt_in"])
+
+            blocked_reason = ""
+            if opted_out:
+                blocked_reason = "Cliente pediu para não receber cobranças por WhatsApp (opt-out)."
+            elif sent_today:
+                blocked_reason = "Esta etapa já foi marcada como enviada hoje para esta parcela."
+            elif weekly_limit > 0 and weekly_count >= weekly_limit:
+                blocked_reason = (
+                    f"Limite semanal atingido: {weekly_count} de {weekly_limit} "
+                    "mensagens para este cliente nos últimos 7 dias."
+                )
+
+            return {
+                "success": True,
+                "situation": situation,
+                "situation_label": SITUATION_LABELS[situation],
+                "message": message,
+                "pix_payload": pix_payload,
+                "pix_error": pix_error,
+                "pix_key": settings.get("pix_key", ""),
+                "amount": amount,
+                "due_date": target["due_date"],
+                "days_overdue": overdue,
+                "installment_number": target["month_number"],
+                "total_installments": target["total_installments"],
+                "client_id": target["client_id"],
+                "client_name": target["client_name"],
+                "contact": target["contact"] or "",
+                "phone_normalized": normalize_phone_br(target["contact"]),
+                "phone_error": validate_phone_br(target["contact"])[1],
+                "whatsapp_link": whatsapp_link(target["contact"], message),
+                "loan_id": target["loan_id"],
+                "schedule_id": target["schedule_id"],
+                "payment_id": int(payment_id) if payment_id else None,
+                "remaining_balance": remaining,
+                "weekly_count": weekly_count,
+                "weekly_limit": weekly_limit,
+                "sent_today_same_stage": sent_today,
+                "opted_out": opted_out,
+                "blocked_reason": blocked_reason,
+                "variables": variables,
+            }
+        except (TypeError, ValueError) as exc:
+            return {"success": False, "error": str(exc)}
+        finally:
+            conn.close()
+
+    def get_collection_queue(self, reference_date=None):
+        """Fila do dia: vencendo em até 3 dias + atrasadas, sem duplicar.
+
+        Ordenada por atraso (maior primeiro), vencimento e valor.
+        Cada linha já traz situação, bloqueios e contagem semanal.
+        """
+        today = (
+            datetime.strptime(str(reference_date)[:10], "%Y-%m-%d").date()
+            if reference_date else date.today()
+        )
+        horizon = (today + timedelta(days=3)).isoformat()
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            settings = self._settings_dict(cursor)
+            weekly_limit = int(settings.get("whatsapp_weekly_limit") or 3)
+            rows = self._get_unpaid_collection_rows(
+                "AND a.due_date <= ?",
+                (horizon,),
+                "a.due_date ASC, a.total_due DESC",
+            )
+            queue = []
+            for row in rows:
+                situation = classify_situation(row["due_date"], today)
+                if situation is None:
+                    continue
+                if 0 < float(row.get("schedule_paid") or 0) < float(row["scheduled_total_due"]) - 0.005:
+                    situation = "pagamento_parcial"
+                cursor.execute("""
+                    SELECT COUNT(*) AS total FROM collection_messages
+                    WHERE schedule_id = ? AND situation = ? AND sent_date = ?
+                      AND status = 'enviado'
+                """, (row["id"], situation, today.isoformat()))
+                sent_today = int(cursor.fetchone()["total"]) > 0
+                cursor.execute(
+                    "SELECT COALESCE(whatsapp_opt_in, 1) AS opt_in FROM clients WHERE id = ?",
+                    (row["client_id"],),
+                )
+                opt_row = cursor.fetchone()
+                opted_out = not bool(opt_row["opt_in"]) if opt_row else False
+                weekly_count = self._weekly_collection_count(
+                    cursor, row["client_id"], today
+                )
+                blocked_reason = ""
+                if opted_out:
+                    blocked_reason = "Cliente pediu para não receber cobranças por WhatsApp (opt-out)."
+                elif sent_today:
+                    blocked_reason = "Etapa já enviada hoje."
+                elif weekly_limit > 0 and weekly_count >= weekly_limit:
+                    blocked_reason = f"Limite semanal atingido ({weekly_count}/{weekly_limit})."
+                queue.append({
+                    "schedule_id": row["id"],
+                    "loan_id": row["loan_id"],
+                    "client_id": row["client_id"],
+                    "client_name": f"{row['first_name']} {row['last_name']}".strip(),
+                    "contact": row.get("contact") or "",
+                    "due_date": row["due_date"],
+                    "amount": round(float(row["total_due"]), 2),
+                    "installment_number": row["month_number"],
+                    "situation": situation,
+                    "situation_label": SITUATION_LABELS[situation],
+                    "days_overdue": days_overdue(row["due_date"], today),
+                    "sent_today_same_stage": sent_today,
+                    "weekly_count": weekly_count,
+                    "weekly_limit": weekly_limit,
+                    "opted_out": opted_out,
+                    "blocked_reason": blocked_reason,
+                })
+            queue.sort(key=lambda item: (
+                -item["days_overdue"], item["due_date"], -item["amount"]
+            ))
+            return queue
+        finally:
+            conn.close()
+
+    def mark_collection_sent(self, schedule_id, situation, message_text,
+                             channel="copiar", payment_id=None,
+                             approved_by=""):
+        """Registra o envio manual, com trava de duplicidade e limite.
+
+        A mesma etapa da mesma parcela não pode ser marcada duas vezes no
+        mesmo dia; opt-out e limite semanal bloqueiam o registro.
+        """
+        try:
+            if situation not in SITUATIONS:
+                raise ValueError(f"Situação desconhecida: {situation}")
+            if channel not in {"copiar", "wa_me", "conectado"}:
+                raise ValueError("Canal de envio inválido.")
+            text = str(message_text or "").strip()
+            if not text:
+                raise ValueError("A mensagem não pode ficar vazia.")
+            today = date.today()
+            now = datetime.now()
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                target = self._collection_target(
+                    cursor, schedule_id=schedule_id, payment_id=payment_id
+                )
+                if not bool(target["whatsapp_opt_in"]):
+                    raise ValueError(
+                        "Cliente pediu para não receber cobranças por WhatsApp (opt-out)."
+                    )
+                cursor.execute("""
+                    SELECT COUNT(*) AS total FROM collection_messages
+                    WHERE schedule_id = ? AND situation = ? AND sent_date = ?
+                      AND status = 'enviado'
+                """, (target["schedule_id"], situation, today.isoformat()))
+                if int(cursor.fetchone()["total"]) > 0:
+                    raise ValueError(
+                        "Esta etapa já foi marcada como enviada hoje para esta parcela."
+                    )
+                settings = self._settings_dict(cursor)
+                weekly_limit = int(settings.get("whatsapp_weekly_limit") or 3)
+                weekly_count = self._weekly_collection_count(
+                    cursor, target["client_id"], today
+                )
+                if weekly_limit > 0 and weekly_count >= weekly_limit:
+                    raise ValueError(
+                        f"Limite semanal atingido: {weekly_count} de {weekly_limit} "
+                        "mensagens para este cliente nos últimos 7 dias."
+                    )
+                cursor.execute("""
+                    INSERT INTO collection_messages
+                        (client_id, loan_id, schedule_id, payment_id, situation,
+                         message_text, channel, status, sent_at, sent_date,
+                         approved_by, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'enviado', ?, ?, ?, ?)
+                """, (
+                    target["client_id"], target["loan_id"],
+                    target["schedule_id"],
+                    int(payment_id) if payment_id else None,
+                    situation, text, channel,
+                    now.isoformat(), today.isoformat(),
+                    str(approved_by or ""), now.isoformat(),
+                ))
+                message_id = cursor.lastrowid
+                self._audit_event(cursor, "collection_message_sent",
+                                  "collection_message", message_id, {
+                                      "client_id": target["client_id"],
+                                      "loan_id": target["loan_id"],
+                                      "schedule_id": target["schedule_id"],
+                                      "situation": situation,
+                                      "channel": channel,
+                                  })
+                conn.commit()
+                return {"success": True, "id": message_id,
+                        "sent_at": now.isoformat()}
+            finally:
+                conn.close()
+        except (TypeError, ValueError) as exc:
+            return {"success": False, "error": str(exc)}
+
+    def get_collection_history(self, client_id, limit=50):
+        """Histórico de cobranças enviadas para o cliente."""
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT * FROM collection_messages
+                WHERE client_id = ?
+                ORDER BY sent_at DESC, id DESC
+                LIMIT ?
+            """, (str(client_id), int(limit)))
+            rows = rows_to_list(cursor.fetchall())
+            for row in rows:
+                row["situation_label"] = SITUATION_LABELS.get(
+                    row["situation"], row["situation"]
+                )
+            return rows
+        finally:
+            conn.close()
+
+    def set_client_whatsapp_opt(self, client_id, opt_in):
+        """Registra consentimento (opt-in) ou pedido de parada (opt-out)."""
+        try:
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                cursor.execute("SELECT id FROM clients WHERE id = ?", (str(client_id),))
+                if not cursor.fetchone():
+                    raise ValueError("Cliente não encontrado.")
+                enabled = 1 if opt_in else 0
+                cursor.execute("""
+                    UPDATE clients
+                    SET whatsapp_opt_in = ?,
+                        whatsapp_opt_out_at = ?,
+                        updated_at = ?
+                    WHERE id = ?
+                """, (
+                    enabled,
+                    None if enabled else datetime.now().isoformat(),
+                    datetime.now().isoformat(),
+                    str(client_id),
+                ))
+                conn.commit()
+                return {"success": True, "whatsapp_opt_in": bool(enabled)}
+            finally:
+                conn.close()
+        except (TypeError, ValueError) as exc:
+            return {"success": False, "error": str(exc)}
+
+    # ═══════════════════════════════════════════════════════════════
+    # CONCILIAÇÃO BANCÁRIA POR IMPORTAÇÃO (OFX/CSV) — Fase 1
+    # Decisão do Fabio em 16/12/2026: importação primeiro, revendedor
+    # Open Finance depois. O motor só sugere; a baixa exige confirmação.
+    # ═══════════════════════════════════════════════════════════════
+
+    def _open_installments(self, cursor):
+        """Parcelas em aberto de contratos ativos, com saldo restante."""
+        cursor.execute("""
+            SELECT
+                a.id AS schedule_id, a.loan_id, a.month_number, a.due_date,
+                a.total_due,
+                l.client_id, l.status AS loan_status,
+                cl.first_name, cl.last_name,
+                COALESCE((
+                    SELECT SUM(pa.amount) FROM payment_allocations pa
+                    JOIN payments p ON p.id = pa.payment_id
+                    WHERE pa.schedule_id = a.id AND p.voided_at IS NULL
+                ), 0) AS schedule_paid,
+                (SELECT COUNT(*) FROM amortization_schedule a2
+                 WHERE a2.loan_id = l.id) AS total_installments
+            FROM amortization_schedule a
+            JOIN loans l ON l.id = a.loan_id
+            JOIN clients cl ON cl.id = l.client_id
+            WHERE l.status = 'active'
+            ORDER BY a.due_date ASC, a.month_number ASC
+        """)
+        installments = []
+        for row in cursor.fetchall():
+            item = dict(row)
+            item["outstanding"] = round(
+                max(0.0, float(item["total_due"]) - float(item["schedule_paid"])), 2
+            )
+            if item["outstanding"] <= 0.005:
+                continue
+            item["client_name"] = f"{item['first_name']} {item['last_name']}".strip()
+            installments.append(item)
+        return installments
+
+    def _decode_statement_arg(self, filename, content_base64, content_text):
+        if content_base64:
+            try:
+                raw = base64.b64decode(str(content_base64), validate=False)
+            except (binascii.Error, ValueError):
+                raise ValueError("Arquivo inválido: não consegui ler o conteúdo enviado.")
+        elif content_text:
+            raw = str(content_text).encode("utf-8")
+        else:
+            raise ValueError("Selecione o arquivo do extrato (OFX ou CSV) para importar.")
+        if len(raw) > 10 * 1024 * 1024:
+            raise ValueError("Arquivo muito grande (limite de 10 MB). Exporte um período menor.")
+        if not raw.strip():
+            raise ValueError("O arquivo está vazio.")
+        return raw
+
+    def preview_bank_statement(self, filename, content_base64="",
+                               content_text="", mapping=None):
+        """Lê o extrato sem gravar: formato, colunas e prévia das linhas."""
+        try:
+            raw = self._decode_statement_arg(filename, content_base64, content_text)
+            fmt, transactions, info = recon_parse_statement(
+                filename, raw, mapping=mapping
+            )
+            credits = [t for t in transactions if t["amount"] > 0]
+            return {
+                "success": True,
+                "format": fmt,
+                "format_label": "OFX" if fmt == "ofx" else "CSV",
+                "filename": str(filename or ""),
+                "total_rows": info.get("total_rows", len(transactions)),
+                "parsed_rows": len(transactions),
+                "credit_rows": len(credits),
+                "debit_rows": len(transactions) - len(credits),
+                "credit_total": round(sum(t["amount"] for t in credits), 2),
+                "columns": info.get("columns", []),
+                "detected_mapping": info.get("detected_mapping", {}),
+                "mapping": info.get("mapping", {}),
+                "needs_mapping": bool(info.get("needs_mapping")),
+                "sample_rows": info.get("sample_rows", []),
+                "sample_transactions": transactions[:5],
+            }
+        except ValueError as exc:
+            return {"success": False, "error": str(exc)}
+
+    def _refresh_reconciliation_suggestions(self, cursor):
+        """(Re)gera sugestões para créditos pendentes sem decisão humana.
+
+        Sugestões rejeitadas/confirmadas nunca são recriadas; as demais são
+        recalculadas contra as parcelas em aberto de agora.
+        """
+        cursor.execute("""
+            SELECT * FROM bank_transactions
+            WHERE status = 'pendente' AND tx_type = 'credit'
+            ORDER BY posted_date ASC, id ASC
+        """)
+        pending = [dict(row) for row in cursor.fetchall()]
+        if not pending:
+            return 0
+        installments = self._open_installments(cursor)
+        now = datetime.now().isoformat()
+        created = 0
+        for tx in pending:
+            cursor.execute("""
+                SELECT schedule_id, status FROM reconciliation_matches
+                WHERE bank_transaction_id = ?
+            """, (tx["id"],))
+            decided = {
+                row["schedule_id"] for row in cursor.fetchall()
+                if row["status"] in ("rejeitado", "confirmado")
+            }
+            cursor.execute("""
+                DELETE FROM reconciliation_matches
+                WHERE bank_transaction_id = ? AND status = 'sugerido'
+            """, (tx["id"],))
+            candidates = recon_match_transaction(tx, installments)
+            for candidate in candidates:
+                if candidate["schedule_id"] in decided:
+                    continue
+                cursor.execute("""
+                    INSERT OR IGNORE INTO reconciliation_matches
+                        (bank_transaction_id, schedule_id, loan_id, client_id,
+                         confidence, score, reasons, status, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'sugerido', ?)
+                """, (
+                    tx["id"], candidate["schedule_id"], candidate["loan_id"],
+                    candidate["client_id"], candidate["confidence"],
+                    int(candidate["score"]),
+                    json.dumps(candidate["reasons"], ensure_ascii=False), now,
+                ))
+                created += cursor.rowcount if cursor.rowcount > 0 else 0
+        return created
+
+    def import_bank_statement(self, filename, content_base64="",
+                              content_text="", mapping=None):
+        """Importa o extrato, deduplica e gera sugestões de baixa.
+
+        Nenhuma parcela é baixada aqui: a confirmação é humana, na tela
+        de conciliação.
+        """
+        try:
+            raw = self._decode_statement_arg(filename, content_base64, content_text)
+            fmt, transactions, info = recon_parse_statement(
+                filename, raw, mapping=mapping
+            )
+            if info.get("needs_mapping"):
+                return {
+                    "success": False,
+                    "needs_mapping": True,
+                    "error": "Não reconheci as colunas do CSV. "
+                             "Indique qual coluna é a data e qual é o valor.",
+                    "columns": info.get("columns", []),
+                    "detected_mapping": info.get("detected_mapping", {}),
+                    "sample_rows": info.get("sample_rows", []),
+                }
+            keys = recon_dedup_keys(transactions)
+            now = datetime.now().isoformat()
+            dates = [t["posted_date"] for t in transactions]
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    INSERT INTO bank_imports
+                        (filename, format, source, total_rows, period_start,
+                         period_end, created_at)
+                    VALUES (?, ?, 'importacao', ?, ?, ?, ?)
+                """, (
+                    str(filename or ""), fmt, len(transactions),
+                    min(dates) if dates else None,
+                    max(dates) if dates else None, now,
+                ))
+                import_id = cursor.lastrowid
+                new_rows = duplicate_rows = credit_rows = debit_rows = 0
+                for tx, key in zip(transactions, keys):
+                    is_credit = tx["amount"] > 0
+                    cursor.execute("""
+                        INSERT OR IGNORE INTO bank_transactions
+                            (import_id, dedup_key, external_id, posted_date,
+                             amount, amount_cents, tx_type, description,
+                             payer_name, txid, status, source,
+                             created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente',
+                                'importacao', ?, ?)
+                    """, (
+                        import_id, key, tx.get("external_id", ""),
+                        tx["posted_date"], round(float(tx["amount"]), 2),
+                        recon_to_cents(tx["amount"]),
+                        "credit" if is_credit else "debit",
+                        tx.get("description", ""), tx.get("payer_name", ""),
+                        tx.get("txid", ""), now, now,
+                    ))
+                    if cursor.rowcount > 0:
+                        new_rows += 1
+                        if is_credit:
+                            credit_rows += 1
+                        else:
+                            debit_rows += 1
+                    else:
+                        duplicate_rows += 1
+                cursor.execute("""
+                    UPDATE bank_imports
+                    SET new_rows = ?, duplicate_rows = ?,
+                        credit_rows = ?, debit_rows = ?
+                    WHERE id = ?
+                """, (new_rows, duplicate_rows, credit_rows, debit_rows, import_id))
+                suggestions = self._refresh_reconciliation_suggestions(cursor)
+                self._audit_event(cursor, "bank_statement_imported",
+                                  "bank_import", import_id, {
+                                      "filename": str(filename or ""),
+                                      "format": fmt,
+                                      "new_rows": new_rows,
+                                      "duplicate_rows": duplicate_rows,
+                                  })
+                conn.commit()
+            finally:
+                conn.close()
+            queue = self.get_reconciliation_queue()
+            return {
+                "success": True,
+                "import_id": import_id,
+                "format": fmt,
+                "total_rows": len(transactions),
+                "new_rows": new_rows,
+                "duplicate_rows": duplicate_rows,
+                "credit_rows": credit_rows,
+                "debit_rows": debit_rows,
+                "suggestions_created": suggestions,
+                "stats": queue.get("stats", {}),
+            }
+        except ValueError as exc:
+            return {"success": False, "error": str(exc)}
+
+    def get_reconciliation_queue(self):
+        """Fila de conciliação: sugestões, sem casamento e histórico."""
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT
+                    m.id AS match_id, m.confidence, m.score, m.reasons,
+                    m.status AS match_status,
+                    t.id AS bank_transaction_id, t.posted_date, t.amount,
+                    t.description, t.payer_name, t.txid, t.external_id,
+                    a.id AS schedule_id, a.loan_id, a.month_number,
+                    a.due_date, a.total_due,
+                    l.client_id, cl.first_name, cl.last_name,
+                    COALESCE((
+                        SELECT SUM(pa.amount) FROM payment_allocations pa
+                        JOIN payments p ON p.id = pa.payment_id
+                        WHERE pa.schedule_id = a.id AND p.voided_at IS NULL
+                    ), 0) AS schedule_paid,
+                    (SELECT COUNT(*) FROM amortization_schedule a2
+                     WHERE a2.loan_id = l.id) AS total_installments
+                FROM reconciliation_matches m
+                JOIN bank_transactions t ON t.id = m.bank_transaction_id
+                JOIN amortization_schedule a ON a.id = m.schedule_id
+                JOIN loans l ON l.id = m.loan_id
+                JOIN clients cl ON cl.id = m.client_id
+                WHERE m.status = 'sugerido' AND t.status = 'pendente'
+                ORDER BY t.posted_date ASC, m.score DESC
+            """)
+            by_tx = {}
+            for row in cursor.fetchall():
+                item = dict(row)
+                item["client_name"] = (
+                    f"{item.pop('first_name')} {item.pop('last_name')}".strip()
+                )
+                item["outstanding"] = round(
+                    max(0.0, float(item["total_due"]) - float(item["schedule_paid"])), 2
+                )
+                try:
+                    item["reasons"] = json.loads(item["reasons"] or "[]")
+                except (TypeError, ValueError):
+                    item["reasons"] = []
+                item["confidence_label"] = RECON_CONFIDENCE_LABELS.get(
+                    item["confidence"], item["confidence"]
+                )
+                entry = by_tx.setdefault(item["bank_transaction_id"], {
+                    "bank_transaction_id": item["bank_transaction_id"],
+                    "posted_date": item["posted_date"],
+                    "amount": item["amount"],
+                    "description": item["description"],
+                    "payer_name": item["payer_name"],
+                    "txid": item["txid"],
+                    "suggestion": item,
+                    "alternatives": [],
+                })
+                if entry["suggestion"] is not item:
+                    entry["alternatives"].append(item)
+            suggestions = sorted(
+                by_tx.values(),
+                key=lambda e: (
+                    {"exato": 0, "provavel": 1, "manual": 2}.get(
+                        e["suggestion"]["confidence"], 3),
+                    e["posted_date"],
+                ),
+            )
+            cursor.execute("""
+                SELECT t.* FROM bank_transactions t
+                WHERE t.status = 'pendente' AND t.tx_type = 'credit'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM reconciliation_matches m
+                      WHERE m.bank_transaction_id = t.id
+                        AND m.status = 'sugerido'
+                  )
+                ORDER BY t.posted_date ASC, t.id ASC
+            """)
+            unmatched = rows_to_list(cursor.fetchall())
+            cursor.execute("""
+                SELECT * FROM bank_imports ORDER BY id DESC LIMIT 20
+            """)
+            imports = rows_to_list(cursor.fetchall())
+            cursor.execute("""
+                SELECT
+                    SUM(CASE WHEN tx_type = 'credit' THEN 1 ELSE 0 END) AS credits,
+                    SUM(CASE WHEN status = 'conciliado' THEN 1 ELSE 0 END) AS reconciled,
+                    SUM(CASE WHEN status = 'pendente' AND tx_type = 'credit'
+                             THEN 1 ELSE 0 END) AS pending_credits,
+                    SUM(CASE WHEN status = 'ignorado' THEN 1 ELSE 0 END) AS ignored
+                FROM bank_transactions
+            """)
+            totals = dict(cursor.fetchone() or {})
+            credits = int(totals.get("credits") or 0)
+            reconciled = int(totals.get("reconciled") or 0)
+            suggested = len(suggestions)
+            stats = {
+                "credits_total": credits,
+                "reconciled": reconciled,
+                "pending_credits": int(totals.get("pending_credits") or 0),
+                "ignored": int(totals.get("ignored") or 0),
+                "suggested": suggested,
+                "unmatched": len(unmatched),
+                # Taxa de casamento p/ o critério de parada (~70%):
+                # créditos com sugestão ou já conciliados sobre o total.
+                "match_rate": round(
+                    100.0 * (reconciled + suggested) / credits, 1
+                ) if credits else 0.0,
+            }
+            open_installments = self._open_installments(cursor)
+            return {
+                "success": True,
+                "suggestions": suggestions,
+                "unmatched": unmatched,
+                "imports": imports,
+                "stats": stats,
+                "open_installments": open_installments[:200],
+                "demo_active": bool(getattr(self, "_is_demo", False)),
+            }
+        finally:
+            conn.close()
+
+    def _confirm_reconciliation(self, cursor, bank_transaction_id,
+                                schedule_id, confidence, decided_by=""):
+        """Baixa confirmada: pagamento normal, alocado na parcela certa."""
+        cursor.execute(
+            "SELECT * FROM bank_transactions WHERE id = ?",
+            (int(bank_transaction_id),),
+        )
+        tx_row = cursor.fetchone()
+        if not tx_row:
+            raise ValueError("Crédito do extrato não encontrado.")
+        tx = dict(tx_row)
+        if tx["status"] == "conciliado":
+            raise ValueError("Este crédito já foi conciliado.")
+        if tx["status"] == "ignorado":
+            raise ValueError("Este crédito foi marcado como ignorado.")
+        if tx["tx_type"] != "credit" or float(tx["amount"]) <= 0:
+            raise ValueError("Só créditos do extrato podem baixar parcela.")
+        cursor.execute("""
+            SELECT a.id AS schedule_id, a.loan_id, a.month_number, a.due_date,
+                   a.total_due, l.client_id, l.status AS loan_status,
+                   l.principal, l.total_interest, l.total_repayment,
+                   cl.first_name, cl.last_name,
+                   COALESCE((
+                       SELECT SUM(pa.amount) FROM payment_allocations pa
+                       JOIN payments p ON p.id = pa.payment_id
+                       WHERE pa.schedule_id = a.id AND p.voided_at IS NULL
+                   ), 0) AS schedule_paid,
+                   COALESCE((SELECT SUM(amount) FROM payments
+                             WHERE loan_id = l.id AND voided_at IS NULL), 0)
+                       AS loan_total_paid
+            FROM amortization_schedule a
+            JOIN loans l ON l.id = a.loan_id
+            JOIN clients cl ON cl.id = l.client_id
+            WHERE a.id = ?
+        """, (int(schedule_id),))
+        row = cursor.fetchone()
+        if not row:
+            raise ValueError("Parcela não encontrada.")
+        target = dict(row)
+        if target["loan_status"] != "active":
+            raise ValueError("O contrato desta parcela não está ativo.")
+        outstanding = round(
+            max(0.0, float(target["total_due"]) - float(target["schedule_paid"])), 2
+        )
+        if outstanding <= 0.005:
+            raise ValueError("Esta parcela já está paga.")
+        amount = round(float(tx["amount"]), 2)
+        loan_outstanding = round(
+            max(0.0, _loan_repayment_total(target) - float(target["loan_total_paid"])), 2
+        )
+        if amount > loan_outstanding + 0.005:
+            raise ValueError(
+                "O crédito é maior que o saldo total do contrato. "
+                "Confira antes de baixar."
+            )
+        method = "pix" if "pix" in (tx["description"] or "").lower() else "bank_transfer"
+        notes = (
+            "Conciliação por importação de extrato — "
+            f"crédito #{tx['id']} de {tx['posted_date']}"
+            + (f", pagador: {tx['payer_name']}" if tx["payer_name"] else "")
+            + (f", txid: {tx['txid']}" if tx["txid"] else "")
+        )
+        now = datetime.now().isoformat()
+        cursor.execute("""
+            INSERT INTO payments
+                (loan_id, amount, payment_date, payment_method, notes, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (target["loan_id"], amount, tx["posted_date"], method, notes, now))
+        payment_id = cursor.lastrowid
+        # Aloca primeiro na parcela confirmada; sobra vai para as mais antigas.
+        allocated_target = round(min(amount, outstanding), 2)
+        cursor.execute("""
+            INSERT INTO payment_allocations
+                (payment_id, schedule_id, amount, created_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(payment_id, schedule_id)
+            DO UPDATE SET amount = payment_allocations.amount + excluded.amount
+        """, (payment_id, target["schedule_id"], allocated_target, now))
+        remainder = round(amount - allocated_target, 2)
+        if remainder > 0.005:
+            self._allocate_payment(cursor, target["loan_id"], payment_id, remainder)
+        self._recompute_loan_status(cursor, target["loan_id"])
+        cursor.execute("""
+            INSERT INTO reconciliation_matches
+                (bank_transaction_id, schedule_id, loan_id, client_id,
+                 confidence, score, reasons, status, payment_id,
+                 created_at, decided_at, decided_by)
+            VALUES (?, ?, ?, ?, ?, 0, '[]', 'confirmado', ?, ?, ?, ?)
+            ON CONFLICT(bank_transaction_id, schedule_id) DO UPDATE SET
+                status = 'confirmado',
+                confidence = excluded.confidence,
+                payment_id = excluded.payment_id,
+                decided_at = excluded.decided_at,
+                decided_by = excluded.decided_by
+        """, (
+            tx["id"], target["schedule_id"], target["loan_id"],
+            target["client_id"], confidence, payment_id, now, now,
+            str(decided_by or ""),
+        ))
+        cursor.execute("""
+            UPDATE reconciliation_matches
+            SET status = 'substituido', decided_at = ?
+            WHERE bank_transaction_id = ? AND status = 'sugerido'
+              AND schedule_id != ?
+        """, (now, tx["id"], target["schedule_id"]))
+        cursor.execute("""
+            UPDATE bank_transactions
+            SET status = 'conciliado', payment_id = ?, updated_at = ?
+            WHERE id = ?
+        """, (payment_id, now, tx["id"]))
+        self._audit_event(cursor, "reconciliation_confirmed",
+                          "bank_transaction", tx["id"], {
+                              "payment_id": payment_id,
+                              "loan_id": target["loan_id"],
+                              "schedule_id": target["schedule_id"],
+                              "client_id": target["client_id"],
+                              "amount": amount,
+                              "confidence": confidence,
+                              "origin": "conciliação importação",
+                          })
+        return {
+            "success": True,
+            "payment_id": payment_id,
+            "loan_id": target["loan_id"],
+            "schedule_id": target["schedule_id"],
+            "client_id": target["client_id"],
+            "client_name": f"{target['first_name']} {target['last_name']}".strip(),
+            "amount": amount,
+            "installment_number": target["month_number"],
+            "schedule_outstanding_after": round(outstanding - allocated_target, 2),
+        }
+
+    def confirm_reconciliation(self, match_id, decided_by=""):
+        """Confirma a baixa sugerida em 1 toque (decisão humana)."""
+        try:
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT * FROM reconciliation_matches WHERE id = ?",
+                    (int(match_id),),
+                )
+                row = cursor.fetchone()
+                if not row:
+                    raise ValueError("Sugestão não encontrada. Atualize a fila.")
+                match = dict(row)
+                if match["status"] != "sugerido":
+                    raise ValueError("Esta sugestão já foi decidida.")
+                result = self._confirm_reconciliation(
+                    cursor, match["bank_transaction_id"], match["schedule_id"],
+                    match["confidence"], decided_by=decided_by,
+                )
+                conn.commit()
+                return result
+            finally:
+                conn.close()
+        except (TypeError, ValueError) as exc:
+            return {"success": False, "error": str(exc)}
+
+    def confirm_reconciliation_manual(self, bank_transaction_id, schedule_id,
+                                      decided_by=""):
+        """Casamento manual: a loja escolhe a parcela do crédito."""
+        try:
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                result = self._confirm_reconciliation(
+                    cursor, bank_transaction_id, schedule_id, "manual",
+                    decided_by=decided_by,
+                )
+                conn.commit()
+                return result
+            finally:
+                conn.close()
+        except (TypeError, ValueError) as exc:
+            return {"success": False, "error": str(exc)}
+
+    def reject_reconciliation(self, match_id, decided_by=""):
+        """Rejeita a sugestão; ela não volta a ser sugerida."""
+        try:
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT * FROM reconciliation_matches WHERE id = ?",
+                    (int(match_id),),
+                )
+                row = cursor.fetchone()
+                if not row:
+                    raise ValueError("Sugestão não encontrada. Atualize a fila.")
+                if row["status"] != "sugerido":
+                    raise ValueError("Esta sugestão já foi decidida.")
+                now = datetime.now().isoformat()
+                cursor.execute("""
+                    UPDATE reconciliation_matches
+                    SET status = 'rejeitado', decided_at = ?, decided_by = ?
+                    WHERE id = ?
+                """, (now, str(decided_by or ""), int(match_id)))
+                self._audit_event(cursor, "reconciliation_rejected",
+                                  "reconciliation_match", int(match_id), {
+                                      "bank_transaction_id": row["bank_transaction_id"],
+                                      "schedule_id": row["schedule_id"],
+                                  })
+                conn.commit()
+                return {"success": True}
+            finally:
+                conn.close()
+        except (TypeError, ValueError) as exc:
+            return {"success": False, "error": str(exc)}
+
+    def ignore_bank_transaction(self, bank_transaction_id, decided_by=""):
+        """Marca crédito sem parcela (ex.: outro recebimento) como ignorado."""
+        try:
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT * FROM bank_transactions WHERE id = ?",
+                    (int(bank_transaction_id),),
+                )
+                row = cursor.fetchone()
+                if not row:
+                    raise ValueError("Crédito do extrato não encontrado.")
+                if row["status"] == "conciliado":
+                    raise ValueError("Este crédito já foi conciliado.")
+                now = datetime.now().isoformat()
+                cursor.execute("""
+                    UPDATE bank_transactions
+                    SET status = 'ignorado', updated_at = ? WHERE id = ?
+                """, (now, int(bank_transaction_id)))
+                cursor.execute("""
+                    UPDATE reconciliation_matches
+                    SET status = 'substituido', decided_at = ?
+                    WHERE bank_transaction_id = ? AND status = 'sugerido'
+                """, (now, int(bank_transaction_id)))
+                self._audit_event(cursor, "bank_transaction_ignored",
+                                  "bank_transaction", int(bank_transaction_id), {})
+                conn.commit()
+                return {"success": True}
+            finally:
+                conn.close()
+        except (TypeError, ValueError) as exc:
+            return {"success": False, "error": str(exc)}
+
+    def get_sample_bank_statement(self, fmt="ofx"):
+        """Extrato fictício de exemplo, só no modo demonstração."""
+        if not getattr(self, "_is_demo", False):
+            return {
+                "success": False,
+                "error": "O extrato de exemplo só existe no modo demonstração.",
+            }
+        try:
+            conn = get_connection()
+            try:
+                installments = self._open_installments(conn.cursor())
+            finally:
+                conn.close()
+            # Parcelas mais próximas do vencimento primeiro.
+            today = date.today()
+            installments.sort(key=lambda item: abs(
+                (datetime.strptime(item["due_date"], "%Y-%m-%d").date() - today).days
+            ))
+            # Exemplo legível: clientes/valores distintos, sem repetir parcela.
+            seen, distinct = set(), []
+            for item in installments:
+                key = (item["client_id"], item["outstanding"])
+                if key in seen:
+                    continue
+                seen.add(key)
+                distinct.append(item)
+            installments = distinct
+            filename, content = recon_build_sample_statement(
+                installments, fmt="csv" if str(fmt).lower() == "csv" else "ofx"
+            )
+            return {"success": True, "filename": filename, "content": content}
+        except ValueError as exc:
+            return {"success": False, "error": str(exc)}
+
+    # ═══════════════════════════════════════════════════════════════
     # GUARANTORS, COLLATERAL & COLLECTORS
     # ═══════════════════════════════════════════════════════════════
 
@@ -1970,10 +3128,10 @@ class Api:
             c.execute("SELECT client_id FROM loans WHERE id = ?", (loan_id,))
             loan = c.fetchone()
             if not loan:
-                raise ValueError("Loan not found.")
+                raise ValueError("Contrato não encontrado.")
             name = str((data or {}).get("name") or "").strip()
             if not name:
-                raise ValueError("Guarantor name is required.")
+                raise ValueError("O nome do fiador é obrigatório.")
             now = datetime.now().isoformat()
             c.execute("""
                 INSERT INTO guarantors
@@ -2006,18 +3164,18 @@ class Api:
             if key in (data or {}):
                 value = str(data.get(key) or "").strip()
                 if key == "name" and not value:
-                    return {"success": False, "error": "Guarantor name is required."}
+                    return {"success": False, "error": "O nome do fiador é obrigatório."}
                 fields.append(f"{key} = ?")
                 values.append(value)
         if not fields:
-            return {"success": False, "error": "No guarantor fields to update."}
+            return {"success": False, "error": "Nenhum campo do fiador para atualizar."}
         conn = get_connection()
         try:
             c = conn.cursor()
             values.append(int(guarantor_id))
             c.execute(f"UPDATE guarantors SET {', '.join(fields)} WHERE id = ?", values)
             if c.rowcount == 0:
-                raise ValueError("Guarantor not found.")
+                raise ValueError("Fiador não encontrado.")
             self._audit_event(c, "guarantor_updated", "guarantor", guarantor_id)
             conn.commit()
             return {"success": True}
@@ -2034,7 +3192,7 @@ class Api:
             c.execute("SELECT signature_path FROM guarantors WHERE id = ?", (int(guarantor_id),))
             row = c.fetchone()
             if not row:
-                return {"success": False, "error": "Guarantor not found."}
+                return {"success": False, "error": "Fiador não encontrado."}
             c.execute("DELETE FROM guarantors WHERE id = ?", (int(guarantor_id),))
             self._audit_event(c, "guarantor_deleted", "guarantor", guarantor_id)
             conn.commit()
@@ -2059,14 +3217,14 @@ class Api:
             finally:
                 conn.close()
             if not row:
-                raise ValueError("Guarantor not found.")
+                raise ValueError("Fiador não encontrado.")
             old_signature = row["signature_path"] or ""
             raw = str(base64_data or "")
             if not raw:
-                raise ValueError("Signature data is required.")
+                raise ValueError("A assinatura é obrigatória.")
             image = base64.b64decode(raw.split(",")[-1], validate=True)
             if not image or len(image) > 5 * 1024 * 1024:
-                raise ValueError("Invalid or oversized signature image.")
+                raise ValueError("Imagem de assinatura inválida ou grande demais.")
             signatures_dir = os.path.join(MEDIA_DIR, "signatures")
             os.makedirs(signatures_dir, exist_ok=True)
             filepath = os.path.join(signatures_dir, f"guarantor_{guarantor_id}_{int(datetime.now().timestamp())}.png")
@@ -2097,17 +3255,17 @@ class Api:
             c.execute("SELECT client_id FROM loans WHERE id = ?", (loan_id,))
             loan = c.fetchone()
             if not loan:
-                raise ValueError("Loan not found.")
+                raise ValueError("Contrato não encontrado.")
             description = str((data or {}).get("description") or "").strip()
             if not description:
-                raise ValueError("Collateral description is required.")
+                raise ValueError("A descrição da garantia é obrigatória.")
             kind = str(data.get("collateral_type") or "other").strip().lower()
             valid_types = {"vehicle", "real_estate", "equipment", "jewelry", "electronics", "other"}
             if kind not in valid_types:
-                raise ValueError("Invalid collateral type.")
+                raise ValueError("Tipo de garantia inválido.")
             value = float(data.get("estimated_value") or 0)
             if not math.isfinite(value) or value < 0:
-                raise ValueError("Collateral value cannot be negative.")
+                raise ValueError("O valor da garantia não pode ser negativo.")
             now = datetime.now().isoformat()
             c.execute("""
                 INSERT INTO collateral
@@ -2144,28 +3302,28 @@ class Api:
                 if key == "estimated_value":
                     value = float(value or 0)
                     if not math.isfinite(value) or value < 0:
-                        raise ValueError("Collateral value cannot be negative.")
+                        raise ValueError("O valor da garantia não pode ser negativo.")
                 else:
                     value = str(value or "").strip()
                 if key == "description" and not value:
-                    raise ValueError("Collateral description is required.")
+                    raise ValueError("A descrição da garantia é obrigatória.")
                 if key == "status" and value not in valid_statuses:
-                    raise ValueError("Invalid collateral status.")
+                    raise ValueError("Situação da garantia inválida.")
                 if key == "collateral_type" and value not in valid_types:
-                    raise ValueError("Invalid collateral type.")
+                    raise ValueError("Tipo de garantia inválido.")
                 fields.append(f"{key} = ?")
                 values.append(value)
         except (TypeError, ValueError) as e:
             return {"success": False, "error": str(e)}
         if not fields:
-            return {"success": False, "error": "No collateral fields to update."}
+            return {"success": False, "error": "Nenhum campo da garantia para atualizar."}
         conn = get_connection()
         try:
             c = conn.cursor()
             values.append(int(collateral_id))
             c.execute(f"UPDATE collateral SET {', '.join(fields)} WHERE id = ?", values)
             if c.rowcount == 0:
-                raise ValueError("Collateral not found.")
+                raise ValueError("Garantia não encontrada.")
             self._audit_event(c, "collateral_updated", "collateral", collateral_id)
             conn.commit()
             return {"success": True}
@@ -2181,7 +3339,7 @@ class Api:
             c = conn.cursor()
             c.execute("DELETE FROM collateral WHERE id = ?", (int(collateral_id),))
             if c.rowcount == 0:
-                return {"success": False, "error": "Collateral not found."}
+                return {"success": False, "error": "Garantia não encontrada."}
             self._audit_event(c, "collateral_deleted", "collateral", collateral_id)
             conn.commit()
             return {"success": True}
@@ -2203,7 +3361,7 @@ class Api:
     def add_collector(self, data):
         name = str((data or {}).get("name") or "").strip()
         if not name:
-            return {"success": False, "error": "Collector name is required."}
+            return {"success": False, "error": "O nome do cobrador é obrigatório."}
         conn = get_connection()
         try:
             c = conn.cursor()
@@ -2222,7 +3380,7 @@ class Api:
     def update_collector(self, collector_id, data):
         name = str((data or {}).get("name") or "").strip()
         if not name:
-            return {"success": False, "error": "Collector name is required."}
+            return {"success": False, "error": "O nome do cobrador é obrigatório."}
         conn = get_connection()
         try:
             c = conn.cursor()
@@ -2232,7 +3390,7 @@ class Api:
                   int(bool(data.get("active", True))), str(data.get("notes") or "").strip(),
                   int(collector_id)))
             if c.rowcount == 0:
-                return {"success": False, "error": "Collector not found."}
+                return {"success": False, "error": "Cobrador não encontrado."}
             self._audit_event(c, "collector_updated", "collector", collector_id)
             conn.commit()
             return {"success": True}
@@ -2249,10 +3407,10 @@ class Api:
                 normalized = int(collector_id)
                 c.execute("SELECT id FROM collectors WHERE id = ? AND active = 1", (normalized,))
                 if not c.fetchone():
-                    raise ValueError("Collector not found or inactive.")
+                    raise ValueError("Cobrador não encontrado ou inativo.")
             c.execute("UPDATE loans SET collector_id = ? WHERE id = ?", (normalized, loan_id))
             if c.rowcount == 0:
-                raise ValueError("Loan not found.")
+                raise ValueError("Contrato não encontrado.")
             self._audit_event(c, "loan_collector_assigned", "loan", loan_id, {"collector_id": normalized})
             conn.commit()
             return {"success": True, "collector_id": normalized}
@@ -2298,7 +3456,7 @@ class Api:
         conn.close()
         return filepath
 
-    def capture_photo_native(self, client_id, photo_type, title="Camera Capture"):
+    def capture_photo_native(self, client_id, photo_type, title="Capturar foto"):
         """Use OpenCV native window to capture a photo securely and silently. 
         Spawns a new process to avoid macOS UI main thread crash from pywebview."""
         try:
@@ -2328,14 +3486,14 @@ class Api:
                 if result.get("success"):
                     data_url = f"data:image/png;base64,{result['b64']}"
                     self.save_photo(client_id, data_url, photo_type)
-                    return {"success": True, "message": "Photo captured and updated!"}
+                    return {"success": True, "message": "Foto capturada e atualizada!"}
                 else:
                     return {"success": False, "error": result.get("error")}
             else:
-                return {"success": False, "error": "Camera process failed to return data."}
+                return {"success": False, "error": "A câmera não retornou a foto."}
 
         except Exception as e:
-            return {"success": False, "error": f"Camera spawn error: {e}"}
+            return {"success": False, "error": f"Erro ao abrir a câmera: {e}"}
 
     def save_document(self, client_id, base64_data, filename, doc_type="other"):
         """Save an uploaded document."""
@@ -2378,7 +3536,7 @@ class Api:
                 conn.commit()
                 return {"success": True}
             else:
-                return {"success": False, "error": "Document not found."}
+                return {"success": False, "error": "Documento não encontrado."}
         except Exception as e:
             return {"success": False, "error": str(e)}
         finally:
@@ -2540,9 +3698,9 @@ class Api:
             amount = float(amount)
             reason = str(reason or "").strip().lower()
             if not math.isfinite(amount) or amount <= 0:
-                raise ValueError("Penalty amount must be greater than zero.")
+                raise ValueError("O valor da multa deve ser maior que zero.")
             if reason not in {"late_payment", "missed_payment", "early_termination", "other"}:
-                raise ValueError("Invalid penalty reason.")
+                raise ValueError("Motivo da multa inválido.")
             if not penalty_date:
                 penalty_date = datetime.now().strftime("%Y-%m-%d")
             datetime.strptime(penalty_date, "%Y-%m-%d")
@@ -2551,7 +3709,7 @@ class Api:
                 (loan_id, client_id)
             )
             if not c.fetchone():
-                raise ValueError("Loan not found for this client.")
+                raise ValueError("Contrato não encontrado for this client.")
             now = datetime.now().isoformat()
             c.execute("""
                 INSERT INTO penalties
@@ -2602,7 +3760,7 @@ class Api:
         """Update penalty status: pending → paid or waived."""
         status = str(status or "").strip().lower()
         if status not in {"pending", "paid", "waived"}:
-            return {"success": False, "error": "Invalid penalty status."}
+            return {"success": False, "error": "Situação da multa inválida."}
         conn = get_connection()
         c = conn.cursor()
         c.execute("UPDATE penalties SET status = ? WHERE id = ?", (status, int(penalty_id)))
@@ -2769,7 +3927,7 @@ class Api:
             if path:
                 _open_native(path)
                 return {"success": True, "path": path, "filename": filename}
-            return {"success": False, "error": "Loan not found"}
+            return {"success": False, "error": "Contrato não encontrado"}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -2782,7 +3940,7 @@ class Api:
             if path:
                 _open_native(path)
                 return {"success": True, "path": path, "filename": filename}
-            return {"success": False, "error": "Payment not found"}
+            return {"success": False, "error": "Pagamento não encontrado"}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -2814,7 +3972,7 @@ class Api:
                         paths.append(p)
             
             if not paths:
-                return {"success": False, "error": "No valid PDFs generated or found."}
+                return {"success": False, "error": "Nenhum PDF válido gerado ou encontrado."}
                 
             # Open all together in Preview on macOS, or default PDF apps elsewhere.
             _open_native(paths, app='Preview' if sys.platform == "darwin" else None)
@@ -2834,7 +3992,7 @@ class Api:
             if result_path:
                 b64 = self._pdf_to_b64_datauri(result_path)
                 return {"success": True, "path": result_path, "filename": filename, "b64": b64}
-            return {"success": False, "error": "Loan not found"}
+            return {"success": False, "error": "Contrato não encontrado"}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -2850,7 +4008,7 @@ class Api:
             if result_path:
                 b64 = self._pdf_to_b64_datauri(result_path)
                 return {"success": True, "path": result_path, "filename": filename, "b64": b64}
-            return {"success": False, "error": "Loan not found"}
+            return {"success": False, "error": "Contrato não encontrado"}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -2866,7 +4024,7 @@ class Api:
             if result_path:
                 b64 = self._pdf_to_b64_datauri(result_path)
                 return {"success": True, "path": result_path, "filename": filename, "b64": b64}
-            return {"success": False, "error": "Payment not found"}
+            return {"success": False, "error": "Pagamento não encontrado"}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -2876,7 +4034,7 @@ class Api:
             if os.path.exists(path):
                 _open_native(path, app='Preview' if sys.platform == "darwin" else None)
                 return {"success": True}
-            return {"success": False, "error": "File not found"}
+            return {"success": False, "error": "Arquivo não encontrado"}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -2915,7 +4073,7 @@ class Api:
     def restore_backup(self, backup_name):
         """Restore the active profile database from a named local backup."""
         if self._is_restricted_demo():
-            return {"success": False, "error": "Backup restore is disabled in Demo Edition."}
+            return {"success": False, "error": "A restauração de backup está desativada na edição de demonstração."}
         try:
             result = restore_local_backup(backup_name)
             init_database()
@@ -2925,8 +4083,22 @@ class Api:
             app_logger.log_exception("restore_backup", e)
             return {"success": False, "error": str(e)}
 
+    def do_scheduled_backup(self, destination=""):
+        """Backup completo com cópia para fora da instância (agendável)."""
+        try:
+            return run_scheduled_backup(destination or None)
+        except Exception as e:
+            return {"success": False, "errors": [str(e)]}
+
+    def verify_backup(self, backup_name):
+        """Testa a restauração de um backup sem tocar no banco ativo."""
+        try:
+            return verify_backup_restore(backup_name)
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
     def is_online(self):
-        """Check internet connectivity."""
+        """Verifica a conexão com a internet."""
         return check_internet()
 
     def open_drive(self):
@@ -2983,14 +4155,24 @@ class Api:
                 lang = str(normalized["language"] or DEFAULT_LANGUAGE).replace("_", "-")
                 normalized["language"] = "pt-BR" if lang.lower().startswith("pt") else DEFAULT_LANGUAGE
             if "auto_penalty_type" in normalized and normalized["auto_penalty_type"] not in {"fixed", "percentage"}:
-                raise ValueError("Invalid automatic penalty type.")
+                raise ValueError("Tipo de multa automática inválido.")
             for key in ("auto_penalty_rate", "auto_penalty_max_pct"):
                 if key in normalized and float(normalized[key] or 0) < 0:
-                    raise ValueError("Automatic penalty values cannot be negative.")
+                    raise ValueError("Os valores da multa automática não podem ser negativos.")
             if "auto_penalty_grace_days" in normalized:
                 grace = int(normalized["auto_penalty_grace_days"] or 0)
                 if grace < 0 or grace > 365:
-                    raise ValueError("Grace period must be between 0 and 365 days.")
+                    raise ValueError("A carência deve ficar entre 0 e 365 dias.")
+            if "whatsapp_weekly_limit" in normalized:
+                limit = int(normalized["whatsapp_weekly_limit"] or 0)
+                if limit < 0 or limit > 30:
+                    raise ValueError(
+                        "O limite semanal de mensagens deve ficar entre 0 (sem limite) e 30."
+                    )
+                normalized["whatsapp_weekly_limit"] = str(limit)
+            for key in ("pix_key", "pix_receiver_name", "pix_city"):
+                if key in normalized:
+                    normalized[key] = str(normalized[key] or "").strip()
             conn = get_connection()
             try:
                 c = conn.cursor()
@@ -3092,10 +4274,10 @@ class Api:
     def create_new_profile(self, name, description="", color="#007AFF"):
         """Create a new profile."""
         if self._is_restricted_demo():
-            return {"success": False, "error": "Profiles are disabled in Demo Edition."}
+            return {"success": False, "error": "Perfis desativados na edição de demonstração."}
         try:
             if not name or not name.strip():
-                return {"success": False, "error": "Profile name is required."}
+                return {"success": False, "error": "O nome do perfil é obrigatório."}
             profile = db_create_profile(name.strip(), description.strip(), color)
             app_logger.info("Profile created: %s (%s)", profile["name"], profile["id"])
             return {"success": True, "profile": profile}
@@ -3106,7 +4288,7 @@ class Api:
     def switch_active_profile(self, profile_id):
         """Switch to a different profile. Re-initializes the database connection."""
         if self._is_restricted_demo():
-            return {"success": False, "error": "Profiles are disabled in Demo Edition."}
+            return {"success": False, "error": "Perfis desativados na edição de demonstração."}
         try:
             result = db_switch_profile(profile_id)
             if result:
@@ -3117,7 +4299,7 @@ class Api:
                     "success": True,
                     "auth_required": self._startup_login_required,
                 }
-            return {"success": False, "error": "Profile not found."}
+            return {"success": False, "error": "Perfil não encontrado."}
         except Exception as e:
             app_logger.log_exception("switch_active_profile", e)
             return {"success": False, "error": str(e)}
@@ -3125,12 +4307,12 @@ class Api:
     def rename_existing_profile(self, profile_id, new_name, new_description=None, new_color=None):
         """Rename a profile."""
         if self._is_restricted_demo():
-            return {"success": False, "error": "Profiles are disabled in Demo Edition."}
+            return {"success": False, "error": "Perfis desativados na edição de demonstração."}
         try:
             result = db_rename_profile(profile_id, new_name, new_description, new_color)
             if result:
                 return {"success": True}
-            return {"success": False, "error": "Profile not found."}
+            return {"success": False, "error": "Perfil não encontrado."}
         except Exception as e:
             app_logger.log_exception("rename_existing_profile", e)
             return {"success": False, "error": str(e)}
@@ -3138,14 +4320,14 @@ class Api:
     def delete_existing_profile(self, profile_id):
         """Delete a profile (cannot delete 'default')."""
         if self._is_restricted_demo():
-            return {"success": False, "error": "Profiles are disabled in Demo Edition."}
+            return {"success": False, "error": "Perfis desativados na edição de demonstração."}
         try:
             result = db_delete_profile(profile_id)
             if result:
                 init_database()
                 app_logger.info("Profile deleted: %s", profile_id)
                 return {"success": True}
-            return {"success": False, "error": "Cannot delete the default profile."}
+            return {"success": False, "error": "Não é possível excluir o perfil padrão."}
         except Exception as e:
             app_logger.log_exception("delete_existing_profile", e)
             return {"success": False, "error": str(e)}
@@ -3153,7 +4335,7 @@ class Api:
     def reset_current_profile(self):
         """Wipe ALL data in the current profile. Settings stay. Backup is forced first."""
         if self._is_restricted_demo():
-            return {"success": False, "error": "Use Regenerate Demo Data in Demo Edition."}
+            return {"success": False, "error": "Use a opção de regenerar os dados na edição de demonstração."}
         try:
             try:
                 from backup import backup_local
@@ -3164,7 +4346,7 @@ class Api:
             reset_profile_data()
             app_logger.info("Profile data reset for profile: %s",
                           db_get_active_profile().get("name", "unknown"))
-            return {"success": True, "message": "All data has been erased. Settings preserved."}
+            return {"success": True, "message": "Todos os dados foram apagados. As configurações foram mantidas."}
         except Exception as e:
             app_logger.log_exception("reset_current_profile", e)
             return {"success": False, "error": str(e)}
@@ -3202,7 +4384,7 @@ class Api:
                 "success": False,
                 "required": False,
                 "authenticated": True,
-                "error": "Could not read the startup security settings.",
+                "error": "Não foi possível ler as configurações de segurança da abertura.",
             }
 
     def authenticate_startup(self, password):
@@ -3221,7 +4403,7 @@ class Api:
                     "success": False,
                     "authenticated": False,
                     "retry_after": retry_after,
-                    "error": f"Too many attempts. Try again in {retry_after} seconds.",
+                    "error": f"Muitas tentativas. Tente de novo em {retry_after} segundos.",
                 }
 
             valid, needs_upgrade = _verify_profile_password(
@@ -3251,14 +4433,14 @@ class Api:
                 "success": False,
                 "authenticated": False,
                 "attempts_remaining": attempts_remaining,
-                "error": "Incorrect password.",
+                "error": "Senha incorreta.",
             }
             if self._login_failures >= 5:
                 self._login_failures = 0
                 self._login_blocked_until = now + 30
                 response.update({
                     "retry_after": 30,
-                    "error": "Too many attempts. Try again in 30 seconds.",
+                    "error": "Muitas tentativas. Tente de novo em 30 segundos.",
                 })
             app_logger.warning("Failed startup unlock attempt.")
             return response
@@ -3267,14 +4449,14 @@ class Api:
             return {
                 "success": False,
                 "authenticated": False,
-                "error": "Could not verify the password.",
+                "error": "Não foi possível verificar a senha.",
             }
 
     def lock_session(self):
         """Return to the opening screen without closing the application."""
         security = self._read_startup_security()
         if not security["login_enabled"]:
-            return {"success": False, "error": "Startup login is not enabled."}
+            return {"success": False, "error": "O login de abertura não está ativado."}
         self._startup_login_required = True
         self._session_authenticated = False
         self._login_failures = 0
@@ -3287,7 +4469,7 @@ class Api:
         try:
             password = str(password or "")
             if len(password) < 8:
-                raise ValueError("Password must be at least 8 characters.")
+                raise ValueError("A senha deve ter pelo menos 8 caracteres.")
             encoded_hash = _hash_profile_password(password)
             conn = get_connection()
             c = conn.cursor()
@@ -3374,7 +4556,7 @@ class Api:
             if enabled and not security["password_ready"]:
                 return {
                     "success": False,
-                    "error": "Set a profile password before enabling startup login.",
+                    "error": "Defina uma senha do perfil antes de ativar o login de abertura.",
                 }
             conn = get_connection()
             try:
@@ -3507,7 +4689,7 @@ class Api:
             # Format phone number — remove spaces/dashes, ensure it's clean
             clean_phone = ''.join(filter(lambda x: x.isdigit() or x == '+', phone_number))
             if not clean_phone:
-                return {"success": False, "error": "Invalid phone number"}
+                return {"success": False, "error": "Telefone inválido"}
 
             # Escape double-quotes and backslashes in the message for AppleScript
             safe_message = message.replace('\\', '\\\\').replace('"', '\\"')
@@ -3538,7 +4720,7 @@ end tell
                     "success": True,
                     "method": "phone_fallback",
                     "phone": clean_phone,
-                    "warning": "AppleScript failed, opened via sms:// (last recipient only visible)"
+                    "warning": "Falha no envio pelo telefone; aberto pelo aplicativo de mensagens."
                 }
 
             return {"success": True, "method": "phone", "phone": clean_phone}
@@ -3562,14 +4744,14 @@ end tell
             sender_id   = sms_settings.get('sms_sender_id', 'LENDING')
 
             if not api_key:
-                return {"success": False, "error": "API key not configured. Please set it in Settings > SMS."}
+                return {"success": False, "error": "Chave de API não configurada. Cadastre em Configurações > SMS."}
 
             # Preserve the caller's international country code.
             clean_phone = ''.join(filter(lambda x: x.isdigit() or x == '+', phone_number))
             if not re.fullmatch(r"\+[1-9]\d{7,14}", clean_phone):
                 return {
                     "success": False,
-                    "error": "Use an international phone number such as +41791234567.",
+                    "error": "Use o telefone com DDI, por exemplo +5511999999999.",
                 }
 
             import urllib.request
@@ -3596,7 +4778,7 @@ end tell
                 # Twilio REST API
                 account_sid = sms_settings.get('sms_account_sid', '')
                 if not account_sid:
-                    return {"success": False, "error": "Twilio Account SID manquant"}
+                    return {"success": False, "error": "Identificador da conta Twilio não configurado"}
                 from_number = sms_settings.get('sms_from_number', '')
 
                 credentials = base64.b64encode(f"{account_sid}:{api_key}".encode()).decode()
@@ -3616,7 +4798,7 @@ end tell
                 return {"success": True, "method": "api", "provider": "twilio", "result": result}
 
             else:
-                return {"success": False, "error": f"Provider SMS inconnu: {provider}"}
+                return {"success": False, "error": f"Provedor de SMS desconhecido: {provider}"}
 
         except Exception as e:
             return {"success": False, "error": str(e)}

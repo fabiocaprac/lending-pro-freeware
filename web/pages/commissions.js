@@ -14,19 +14,19 @@ const CommissionsPage = {
                     </div>
                     <div>
                         <h3 class="font-bold text-gray-800 dark:text-white">Comissões de indicação</h3>
-                        <p class="text-xs text-gray-400 dark:text-slate-500">${commissions.length} commissions tracked</p>
+                        <p class="text-xs text-gray-400 dark:text-slate-500">${commissions.length} comissões registradas</p>
                     </div>
                 </div>
             </div>
 
             ${commissions.length === 0 ? UI.emptyState('gift', 'Nenhuma comissão', 'A comissão surge quando um cliente indicado fecha um empréstimo.') : `
-                <!-- Summary -->
+                <!-- Resumo -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 stagger">
-                    ${UI.statCard('gift', 'Total Commissions',
+                    ${UI.statCard('gift', 'Total de comissões',
             UI.formatCurrency(commissions.reduce((s, c) => s + c.commission_amount, 0)), 'amber')}
-                    ${UI.statCard('check-circle', 'Paid Out',
+                    ${UI.statCard('check-circle', 'Já pagas',
                 UI.formatCurrency(commissions.filter(c => c.status === 'paid').reduce((s, c) => s + c.commission_amount, 0)), 'green')}
-                    ${UI.statCard('clock', 'Pending',
+                    ${UI.statCard('clock', 'Pendentes',
                     UI.formatCurrency(commissions.filter(c => c.status === 'pending').reduce((s, c) => s + c.commission_amount, 0)), 'blue')}
                 </div>
 
@@ -34,13 +34,13 @@ const CommissionsPage = {
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Referrer</th>
-                                <th>Referred</th>
-                                <th>Loan</th>
-                                <th>Commission</th>
-                                <th>Status</th>
-                                <th>Date</th>
-                                <th>Action</th>
+                                <th>Quem indicou</th>
+                                <th>Indicado</th>
+                                <th>Contrato</th>
+                                <th>Comissão</th>
+                                <th>Situação</th>
+                                <th>Data</th>
+                                <th>Ação</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -71,9 +71,9 @@ const CommissionsPage = {
                                     <td>
                                         ${c.status === 'pending' ? `
                                             <button onclick="CommissionsPage.markPaid(${c.id})" class="btn btn-success btn-sm">
-                                                <i data-lucide="check" class="w-3 h-3"></i> Pay
+                                                <i data-lucide="check" class="w-3 h-3"></i> Pagar
                                             </button>
-                                        ` : '<span class="text-xs text-green-500">✓ Paid</span>'}
+                                        ` : '<span class="text-xs text-green-500">✓ Paga</span>'}
                                     </td>
                                 </tr>
                             `).join('')}
@@ -87,7 +87,7 @@ const CommissionsPage = {
 
     async markPaid(id) {
         await App.api('mark_commission_paid', id);
-        UI.toast('Commission marked as paid!', 'success');
+        UI.toast('Comissão marcada como paga!', 'success');
         this.render();
     }
 };

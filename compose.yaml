@@ -1,13 +1,21 @@
-# One Compose project = one customer = one process, one volume, one SQLite.
-# HTTPS for one shop is the Caddy service (profile "tls").
+# Um projeto Compose = um cliente = um processo, um volume, um SQLite.
+# HTTPS de uma loja é o serviço Caddy (perfil "tls").
+# Backup diário fora da instância é o serviço backup (perfil "backup").
 #
-# HTTP on this host (no public certificate):
+# HTTP neste servidor (sem certificado público):
 #   COMPOSE_PROJECT_NAME=prazocerto-loja-a PRAZO_CERTO_PORT=34001 docker compose up -d --build
 #
-# HTTPS on one subdomain:
+# HTTPS em um subdomínio:
 #   COMPOSE_PROJECT_NAME=prazocerto-loja-a \
 #     PRAZO_CERTO_HOST=loja-a.example.com \
 #     docker compose --profile tls up -d --build
+#
+# Backup diário para uma pasta do servidor (fora do volume da instância):
+#   COMPOSE_PROJECT_NAME=prazocerto-loja-a \
+#     PRAZO_CERTO_BACKUP_DEST=/srv/backups/prazocerto-loja-a \
+#     docker compose --profile backup up -d
+# A pasta de destino deve ser sincronizada para fora do servidor
+# (ex.: rclone/rsync agendado) — ver docs/BACKUP.md.
 
 name: prazo-certo-instance
 
@@ -36,6 +44,27 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  backup:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["backup"]
+    volumes:
+      - data:/data
+      - ${PRAZO_CERTO_BACKUP_DEST:-./backups-externos}:/backup-destino
+    environment:
+      PH_LENDING_DATA_DIR: /data
+      PRAZO_CERTO_BACKUP_DEST: /backup-destino
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          python3 backup.py --agendado --destino /backup-destino --manter ${PRAZO_CERTO_BACKUP_KEEP:-30} || true
+          sleep 86400
+        done
 
   caddy:
     image: caddy:2-alpine

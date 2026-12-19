@@ -1,9 +1,9 @@
 /**
  * Prazo Certo — PrintManager
- * Système d'impression contextuel intelligent.
- * - Bouton d'impression dans le header — adapte son action selon la page active
- * - Visualisateur PDF grand format (plein écran) intégré à l'app
- * - Génère les bons PDFs selon le contexte (amortissement, client, reçu…)
+ * Sistema inteligente de impressão conforme o contexto.
+ * - Botão de imprimir no topo — adapta a ação à página ativa
+ * - Visualizador de PDF em tela cheia integrado ao aplicativo
+ * - Gera o PDF certo conforme o contexto (carnê, cliente, recibo…)
  */
 
 const PrintManager = {
@@ -11,7 +11,7 @@ const PrintManager = {
     _currentPdfPath: null,
     _currentPdfTitle: null,
 
-    // ─── Point d'entrée principal (bouton header) ──────────────────
+    // ─── Entrada principal (botão do topo) ────────────────────────
     async smartPrint() {
         const page = App.currentPage;
         const params = App.currentParams || {};
@@ -24,7 +24,7 @@ const PrintManager = {
                 break;
 
             case 'client_detail':
-                // Ouvre le Print Center du client
+                // Abre a central de impressão do cliente
                 if (window.ClientDetailPage && ClientDetailPage.clientId) {
                     ClientDetailPage.openPrintCenter();
                 } else {
@@ -57,17 +57,17 @@ const PrintManager = {
                 break;
 
             default:
-                // Impression HTML générique de la page
+                // Impressão HTML genérica da página
                 window.print();
                 break;
         }
     },
 
-    // ─── Loan Detail : menu choix impression ─────────────────────
+    // ─── Detalhe do empréstimo: menu de impressão ────────────────
     async printLoanDetail(loanId) {
         if (!loanId) { UI.toast('Nenhum empréstimo selecionado.', 'warning'); return; }
 
-        // Petit menu contextuel
+        // Pequeno menu contextual
         const menuHtml = `
             <div class="space-y-2 py-1">
                 <button onclick="UI.closeModal(); PrintManager.openAmortizationPdf(${loanId})"
@@ -87,19 +87,19 @@ const PrintManager = {
                         <i data-lucide="file-signature" class="w-4 h-4 text-purple-600 dark:text-purple-400"></i>
                     </div>
                     <div>
-                        <p class="font-semibold text-sm text-gray-800 dark:text-white">Loan Contract</p>
-                        <p class="text-xs text-gray-400 dark:text-slate-500">Official contract ready for signature</p>
+                        <p class="font-semibold text-sm text-gray-800 dark:text-white">Contrato de empréstimo</p>
+                        <p class="text-xs text-gray-400 dark:text-slate-500">Contrato oficial pronto para assinatura</p>
                     </div>
                     <i data-lucide="chevron-right" class="w-4 h-4 text-gray-300 ml-auto"></i>
                 </button>
             </div>
         `;
-        UI.showModal('Print Loan #' + loanId, menuHtml, { width: 'max-w-sm' });
+        UI.showModal('Imprimir empréstimo nº ' + loanId, menuHtml, { width: 'max-w-sm' });
     },
 
-    // ─── Générer + Prévisualiser : Tableau d'amortissement ────────
+    // ─── Gerar + pré-visualizar: carnê / amortização ─────────────
     async openAmortizationPdf(loanId) {
-        this._showPdfViewer(`Amortization — Loan #${loanId}`, 'Installment Schedule');
+        this._showPdfViewer(`Carnê — Empréstimo nº ${loanId}`, 'Tabela de parcelas');
         try {
             const result = await App.api('generate_amortization_pdf', loanId);
             if (result.success) {
@@ -112,9 +112,9 @@ const PrintManager = {
         }
     },
 
-    // ─── Générer + Prévisualiser : Contrat ───────────────────────
+    // ─── Gerar + pré-visualizar: contrato ────────────────────────
     async openContractPdf(loanId) {
-        this._showPdfViewer(`Contract — Loan #${loanId}`, 'Loan Contract');
+        this._showPdfViewer(`Contrato — Empréstimo nº ${loanId}`, 'Contrato de empréstimo');
         try {
             const result = await App.api('generate_contract_preview', loanId);
             if (result.success) {
@@ -127,9 +127,9 @@ const PrintManager = {
         }
     },
 
-    // ─── Générer + Prévisualiser : Reçu de paiement ──────────────
+    // ─── Gerar + pré-visualizar: recibo de pagamento ─────────────
     async openReceiptPdf(paymentId, loanId) {
-        this._showPdfViewer(`Receipt — Payment #${paymentId}`, 'Payment Receipt');
+        this._showPdfViewer(`Recibo — Pagamento nº ${paymentId}`, 'Recibo de pagamento');
         try {
             const result = await App.api('generate_receipt_preview', paymentId);
             if (result.success) {
@@ -142,39 +142,39 @@ const PrintManager = {
         }
     },
 
-    // ─── Dashboard : impression HTML ─────────────────────────────
+    // ─── Painel: impressão HTML ──────────────────────────────────
     async printDashboard() {
-        UI.toast('Preparing dashboard print view...', 'info');
+        UI.toast('Preparando a impressão do painel...', 'info');
         window.print();
     },
 
-    // ─── Listes : impression HTML de la vue ──────────────────────
+    // ─── Listas: impressão HTML da tela ──────────────────────────
     async printClientsList() {
-        UI.toast('Preparing client list print view...', 'info');
+        UI.toast('Preparando a impressão da lista de clientes...', 'info');
         window.print();
     },
 
     async printLoansList() {
-        UI.toast('Preparing loan list print view...', 'info');
+        UI.toast('Preparando a impressão da lista de empréstimos...', 'info');
         window.print();
     },
 
     async printPaymentsList() {
-        UI.toast('Preparing payment print view...', 'info');
+        UI.toast('Preparando a impressão dos pagamentos...', 'info');
         window.print();
     },
 
     async printCalendar() {
-        UI.toast('Preparing collection calendar print view...', 'info');
+        UI.toast('Preparando a impressão da agenda de cobrança...', 'info');
         window.print();
     },
 
     async printAlerts() {
-        UI.toast('Preparing alerts print view...', 'info');
+        UI.toast('Preparando a impressão dos alertas...', 'info');
         window.print();
     },
 
-    // ─── Viewer : affiche l'overlay avec spinner ──────────────────
+    // ─── Visualizador: mostra a sobreposição com carregando ──────
     _showPdfViewer(title, subtitle) {
         this._currentPdfPath = null;
         this._currentPdfTitle = title;
@@ -192,26 +192,26 @@ const PrintManager = {
         frame.classList.add('hidden');
         frame.src = '';
 
-        // Escape key to close
+        // Tecla Esc fecha
         this._escHandler = (e) => { if (e.key === 'Escape') this.closePdfViewer(); };
         document.addEventListener('keydown', this._escHandler);
 
         lucide.createIcons();
     },
 
-    // ─── Viewer : charge le PDF dans l'iframe ─────────────────────
+    // ─── Visualizador: carrega o PDF no iframe ───────────────────
     _loadPdfInViewer(path, b64) {
         this._currentPdfPath = path;
 
         const loading = document.getElementById('pdf-viewer-loading');
         const frame = document.getElementById('pdf-viewer-frame');
 
-        // Utilise la data URI base64 si disponible (compatible pywebview)
-        // Sinon on essaye le chemin file://
+        // Usa a data URI em base64 se houver (compatível com pywebview)
+        // Senão, tenta o caminho file://
         if (b64) {
             frame.src = b64; // data:application/pdf;base64,...
         } else if (path) {
-            // Convertit le chemin macOS en file:// URI
+            // Converte o caminho do macOS em URI file://
             const fileUri = 'file://' + path.replace(/\\/g, '/');
             frame.src = fileUri;
         }
@@ -221,27 +221,27 @@ const PrintManager = {
             frame.classList.remove('hidden');
         };
 
-        // Fallback : si l'iframe ne charge pas en 3s (pywebview peut bloquer PDF inline)
+        // Alternativa: se o iframe não carregar em 3s (o pywebview pode bloquear PDF embutido)
         setTimeout(() => {
-            if (!frame.classList.contains('hidden')) return; // déjà chargé
+            if (!frame.classList.contains('hidden')) return; // já carregado
             loading.classList.add('hidden');
             frame.classList.remove('hidden');
         }, 2500);
     },
 
-    // ─── Viewer : erreur ──────────────────────────────────────────
+    // ─── Visualizador: erro ──────────────────────────────────────
     _pdfError(msg) {
         const loading = document.getElementById('pdf-viewer-loading');
         loading.innerHTML = `
             <i data-lucide="alert-circle" class="w-12 h-12 text-red-400 mb-3"></i>
-            <p class="text-white font-semibold">PDF Generation Error</p>
-            <p class="text-white/60 text-sm mt-1">${msg || 'Unknown error'}</p>
-            <button onclick="PrintManager.closePdfViewer()" class="mt-4 px-4 py-2 rounded-lg bg-white/10 text-white text-sm hover:bg-white/20 transition">Close</button>
+            <p class="text-white font-semibold">Erro ao gerar o PDF</p>
+            <p class="text-white/60 text-sm mt-1">${msg || 'Erro desconhecido'}</p>
+            <button onclick="PrintManager.closePdfViewer()" class="mt-4 px-4 py-2 rounded-lg bg-white/10 text-white text-sm hover:bg-white/20 transition">Fechar</button>
         `;
         lucide.createIcons();
     },
 
-    // ─── Fermer le viewer ─────────────────────────────────────────
+    // ─── Fechar o visualizador ───────────────────────────────────
     closePdfViewer() {
         const overlay = document.getElementById('pdf-viewer-overlay');
         overlay.classList.add('pdf-viewer-closing');
@@ -256,18 +256,18 @@ const PrintManager = {
         }
     },
 
-    // ─── Imprimer le PDF actuellement affiché ─────────────────────
+    // ─── Imprimir o PDF em exibição ──────────────────────────────
     printCurrentPdf() {
         if (this._currentPdfPath) {
             App.api('open_and_print_pdf', this._currentPdfPath).then(() => {
                 SoundEngine.success();
             });
         } else {
-            // Fallback: imprimer via l'iframe
+            // Alternativa: imprimir pelo iframe
             const frame = document.getElementById('pdf-viewer-frame');
             if (frame && frame.contentWindow) {
                 try { frame.contentWindow.print(); } catch (e) {
-                    // Si cross-origin bloqué, ouvre le fichier natif
+                    // Se o cross-origin bloquear, abre o arquivo no aplicativo nativo
                     if (this._currentPdfPath) {
                         App.api('open_file', this._currentPdfPath);
                     }
@@ -277,11 +277,11 @@ const PrintManager = {
         SoundEngine.click();
     },
 
-    // ─── Ouvrir le PDF dans Preview ───────────────────────────────
+    // ─── Abrir o PDF no visualizador ─────────────────────────────
     downloadCurrentPdf() {
         if (this._currentPdfPath) {
             App.api('open_file', this._currentPdfPath);
-            UI.toast('PDF opened in Preview.', 'success');
+            UI.toast('PDF aberto no visualizador.', 'success');
             SoundEngine.success();
         }
     },

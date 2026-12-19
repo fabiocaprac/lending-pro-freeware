@@ -1,11 +1,11 @@
 /**
- * Prazo Certo — Main Application
- * SPA Router, Apple Design, Sound Engine, pywebview API Bridge
+ * Prazo Certo — Aplicativo principal
+ * Roteador SPA, design Apple, motor de sons, ponte com a API pywebview
  */
 
-// ─── Sound Engine — iPhone-style subtle sounds ────────────────
-// All sounds inspired by iOS HapticFeedback: ultra-low volume,
-// very short duration, clean sine waves, never intrusive.
+// ─── Motor de sons — sons sutis no estilo iPhone ─────────────
+// Inspirados no HapticFeedback do iOS: volume baixíssimo,
+// duração bem curta, ondas senoidais limpas, nunca intrusivos.
 const SoundEngine = {
     enabled: true,
 
@@ -30,7 +30,7 @@ const SoundEngine = {
         try { fn(ctx); } catch (e) { }
     },
 
-    // ── Tap — ultra-subtle keyboard-style click (like iPhone keyboard) ──
+    // ── Toque — clique sutil estilo teclado (como o do iPhone) ──
     click() {
         this._p(ctx => {
             const o = ctx.createOscillator(), g = ctx.createGain();
@@ -38,14 +38,14 @@ const SoundEngine = {
             o.type = 'sine';
             o.frequency.setValueAtTime(1200, ctx.currentTime);
             o.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.025);
-            g.gain.setValueAtTime(0.03, ctx.currentTime);          // très bas
+            g.gain.setValueAtTime(0.03, ctx.currentTime);          // bem baixinho
             g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.03);
             o.start(ctx.currentTime);
             o.stop(ctx.currentTime + 0.035);
         });
     },
 
-    // ── Modal open — très doux, quasi imperceptible ─────────────
+    // ── Abrir modal — bem suave, quase imperceptível ────────────
     modalOpen() {
         this._p(ctx => {
             const o = ctx.createOscillator(), g = ctx.createGain();
@@ -61,7 +61,7 @@ const SoundEngine = {
         });
     },
 
-    // ── Modal close — léger descente, à peine audible ───────────
+    // ── Fechar modal — leve descida, mal audível ────────────────
     modalClose() {
         this._p(ctx => {
             const o = ctx.createOscillator(), g = ctx.createGain();
@@ -76,7 +76,7 @@ const SoundEngine = {
         });
     },
 
-    // ── Success — deux micro-notes (comme "message envoyé" iOS) ─
+    // ── Sucesso — duas micronotas (como "mensagem enviada" no iOS) ─
     success() {
         this._p(ctx => {
             [[0, 880, 0.028], [0.08, 1100, 0.022]].forEach(([t, freq, vol]) => {
@@ -92,7 +92,7 @@ const SoundEngine = {
         });
     },
 
-    // ── Error — léger double bip grave, très doux ───────────────
+    // ── Erro — leve bip duplo grave, bem suave ──────────────────
     error() {
         this._p(ctx => {
             [[0, 300, 0.03], [0.09, 220, 0.025]].forEach(([t, freq, vol]) => {
@@ -107,7 +107,7 @@ const SoundEngine = {
         });
     },
 
-    // ── Navigate — quasi-silencieux, un souffle ─────────────────
+    // ── Navegar — quase silencioso, um sopro ────────────────────
     navigate() {
         this._p(ctx => {
             const N = Math.floor(ctx.sampleRate * 0.06);
@@ -120,13 +120,13 @@ const SoundEngine = {
             f.type = 'highpass'; f.frequency.value = 3000;
             const g = ctx.createGain();
             src.connect(f); f.connect(g); g.connect(ctx.destination);
-            g.gain.setValueAtTime(0.012, ctx.currentTime);        // quasi-silencieux
+            g.gain.setValueAtTime(0.012, ctx.currentTime);        // quase silencioso
             g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
             src.start(ctx.currentTime);
         });
     },
 
-    // ── Save — micro-tick propre, très court ────────────────────
+    // ── Salvar — microclique limpo, bem curto ───────────────────
     save() {
         this._p(ctx => {
             const o = ctx.createOscillator(), g = ctx.createGain();
@@ -141,7 +141,7 @@ const SoundEngine = {
         });
     },
 
-    // ── Toggle — deux micro-clics (comme switch iOS) ────────────
+    // ── Alternar — dois microcliques (como o interruptor do iOS) ─
     toggle() {
         this._p(ctx => {
             [0, 0.04].forEach((t, i) => {
@@ -191,7 +191,7 @@ const App = {
     _applicationReady: false,
     _authCountdownTimer: null,
 
-    // ─── Initialize ──────────────────────────────────────────
+    // ─── Inicializar ──────────────────────────────────────────
     async init() {
         while (!window.pywebview || !window.pywebview.api) {
             await new Promise(r => setTimeout(r, 100));
@@ -308,7 +308,7 @@ const App = {
         }
         if (error) {
             const remaining = Number.isInteger(result?.attempts_remaining) && result.attempts_remaining > 0
-                ? ` ${result.attempts_remaining} attempt${result.attempts_remaining === 1 ? '' : 's'} remaining.`
+                ? ` ${result.attempts_remaining} tentativa${result.attempts_remaining === 1 ? '' : 's'} restante${result.attempts_remaining === 1 ? '' : 's'}.`
                 : '';
             error.textContent = (result?.error || 'Não foi possível desbloquear este perfil.') + remaining;
             error.classList.remove('hidden');
@@ -333,7 +333,7 @@ const App = {
             if (button) {
                 button.disabled = blocked;
                 button.querySelector('span').textContent = blocked
-                    ? `Try again in ${remaining}s`
+                    ? `Tente novamente em ${remaining}s`
                     : 'Desbloquear';
             }
             if (input) input.disabled = blocked;
@@ -346,7 +346,7 @@ const App = {
         render();
         if (remaining >= 0 && seconds > 0) this._authCountdownTimer = setInterval(render, 1000);
         if (seconds > 0 && error) {
-            error.textContent = `Muitas tentativas. Aguarde ${Math.ceil(seconds)} seconds.`;
+            error.textContent = `Muitas tentativas. Aguarde ${Math.ceil(seconds)} segundos.`;
             error.classList.remove('hidden');
         }
     },
@@ -391,7 +391,7 @@ const App = {
         this.loadLogo();
         SoundEngine.init();
 
-        // Load company name
+        // Carrega o nome da empresa
         try {
             const settings = await pywebview.api.get_settings();
             this.currencyCode = settings.currency || 'BRL';
@@ -405,12 +405,12 @@ const App = {
 
         await this.navigate('dashboard');
         lucide.createIcons();
-        // Load and refresh overdue alerts badge
+        // Carrega e atualiza o selo de alertas de atraso
         this.refreshAlertsBadge();
-        setInterval(() => this.refreshAlertsBadge(), 5 * 60 * 1000); // every 5 min
+        setInterval(() => this.refreshAlertsBadge(), 5 * 60 * 1000); // a cada 5 min
     },
 
-    // ─── Alerts Badge ─────────────────────────────────────────
+    // ─── Selo de alertas ──────────────────────────────────────
     async refreshAlertsBadge() {
         try {
             const count = await pywebview.api.get_overdue_count();
@@ -419,7 +419,7 @@ const App = {
             if (count > 0) {
                 badge.textContent = count > 99 ? '99+' : count;
                 badge.classList.remove('hidden');
-                // Pulse animation if critical
+                // Animação pulsante se for crítico
                 badge.style.animation = 'pulse 2s infinite';
             } else {
                 badge.classList.add('hidden');
@@ -448,7 +448,7 @@ const App = {
         } catch (e) { }
     },
 
-    // ─── Demo Control ────────────────────────────────────────
+    // ─── Controle da demo ─────────────────────────────────────
     updateDemoControl() {
         const button = document.getElementById('demo-mode-btn');
         const label = document.getElementById('demo-mode-label');
@@ -511,12 +511,12 @@ const App = {
         }
     },
 
-    // ─── Router ──────────────────────────────────────────────
+    // ─── Roteador ─────────────────────────────────────────────
     async navigate(page, params = {}) {
         this.currentPage = page;
         this.currentParams = params || {};
         SoundEngine.navigate();
-        // Update print button tooltip based on context
+        // Atualiza a dica do botão de imprimir conforme o contexto
         this._updatePrintBtn(page);
 
         if (window.innerWidth < 1024) this.closeSidebar();
@@ -536,6 +536,7 @@ const App = {
             loan_detail: ['Detalhe do empréstimo', 'Parcelas e pagamentos do contrato'],
             payments: ['Pagamentos', 'Todos os recebimentos'],
             calendar: ['Agenda de cobrança', 'Vencimentos de hoje e próximos'],
+            reconciliation: ['Conciliação bancária', 'Importe o extrato OFX/CSV e confirme as baixas'],
             alerts: ['Alertas de atraso', 'Clientes em atraso e avisos por SMS'],
             commissions: ['Comissões de indicação', 'Acompanhe as indicações'],
             settings: ['Configurações', 'Empresa, juros, backup e SMS'],
@@ -557,6 +558,7 @@ const App = {
                 case 'loan_detail': await LoanDetailPage.render(params.id); break;
                 case 'payments': await PaymentsPage.render(); break;
                 case 'calendar': await CalendarPage.render(); break;
+                case 'reconciliation': await ReconciliationPage.render(); break;
                 case 'alerts': await AlertsPage.render(); break;
                 case 'commissions': await CommissionsPage.render(); break;
                 case 'settings': await SettingsPage.render(); break;
@@ -568,7 +570,7 @@ const App = {
                     break;
             }
         } catch (err) {
-            console.error('Page render error:', err);
+            console.error('Erro ao renderizar a página:', err);
             content.innerHTML = `
                 <div class="flex flex-col items-center justify-center py-20">
                     <i data-lucide="alert-triangle" class="w-12 h-12 mb-4" style="color: var(--apple-red)"></i>
@@ -583,11 +585,11 @@ const App = {
         content.classList.add('page-enter');
         setTimeout(() => content.classList.remove('page-enter'), 300);
 
-        // Destroy logs auto-refresh when leaving the page
+        // Encerra a atualização automática dos registros ao sair da página
         if (page !== 'logs') LogsPage.destroy();
     },
 
-    // ─── Sidebar (Mobile) ────────────────────────────────────
+    // ─── Barra lateral (celular) ──────────────────────────────
     toggleSidebar() {
         this.sidebarOpen = !this.sidebarOpen;
         document.getElementById('sidebar').classList.toggle('sidebar-mobile-open', this.sidebarOpen);
@@ -600,7 +602,7 @@ const App = {
         document.getElementById('sidebar-overlay').classList.add('hidden');
     },
 
-    // ─── Theme ───────────────────────────────────────────────
+    // ─── Tema ─────────────────────────────────────────────────
     toggleTheme() {
         this.darkMode = !this.darkMode;
         document.documentElement.classList.toggle('dark', this.darkMode);
@@ -636,17 +638,17 @@ const App = {
         lucide.createIcons();
     },
 
-    // ─── Quick Sound Toggle (header icon) ────────────────────
+    // ─── Som rápido (ícone do topo) ───────────────────────────
     quickToggleSound() {
         SoundEngine.setEnabled(!SoundEngine.enabled);
         if (SoundEngine.enabled) SoundEngine.success();
         UI.toast(SoundEngine.enabled ? 'Sons ligados.' : 'Sons desligados.', 'info');
-        // Update settings toggle if visible
+        // Atualiza o interruptor nas configurações, se estiver visível
         const toggle = document.getElementById('sounds-toggle');
         if (toggle) toggle.checked = SoundEngine.enabled;
     },
 
-    // ─── Online Status ───────────────────────────────────────
+    // ─── Status de conexão ────────────────────────────────────
     async checkOnlineStatus() {
         try {
             const online = await pywebview.api.is_online();
@@ -658,7 +660,7 @@ const App = {
                 status.style.cssText = 'background:rgba(52,199,89,0.12); color:#1A8F3A;';
             } else {
                 banner.classList.remove('hidden');
-                status.innerHTML = `<div class="w-1.5 h-1.5 rounded-full" style="background:var(--apple-orange)"></div><span class="hidden sm:inline">Offline</span>`;
+                status.innerHTML = `<div class="w-1.5 h-1.5 rounded-full" style="background:var(--apple-orange)"></div><span class="hidden sm:inline">Sem conexão</span>`;
                 status.style.cssText = 'background:rgba(255,149,0,0.12); color:#B86700;';
             }
         } catch (e) { }
@@ -685,14 +687,14 @@ const App = {
                 </button>
                 <button onclick="UI.closeModal(); App.navigate('calendar');" class="glass-card p-4 text-left cursor-pointer">
                     <i data-lucide="calendar-check" class="w-6 h-6 mb-2" style="color:var(--apple-orange)"></i>
-                    <p class="font-semibold text-sm" style="color:var(--text-primary)">Collections</p>
+                    <p class="font-semibold text-sm" style="color:var(--text-primary)">Cobranças</p>
                     <p class="text-xs mt-0.5" style="color:var(--text-secondary)">Ver vencimentos de hoje</p>
                 </button>
             </div>
         `, { width: 'max-w-md' });
     },
 
-    // ─── Quit ────────────────────────────────────────────────
+    // ─── Sair ─────────────────────────────────────────────────
     quitApp() {
         UI.showModal(`Sair do ${this.appName}?`, `
             <div class="text-center space-y-4 py-2">
@@ -718,7 +720,7 @@ const App = {
         try { await pywebview.api.quit_app(true); } catch (e) { }
     },
 
-    // ─── AutoSave Indicator ──────────────────────────────────
+    // ─── Indicador de salvamento automático ───────────────────
     _autoSaveTimer: null,
     showAutoSave(state) {
         const el = document.getElementById('autosave-indicator');
@@ -746,7 +748,7 @@ const App = {
         }
     },
 
-    // ─── Calculator ──────────────────────────────────────────
+    // ─── Calculadora ──────────────────────────────────────────
     toggleCalculator() {
         const calc = document.getElementById('calculator-widget');
         const hiding = !calc.classList.contains('hidden');
@@ -771,10 +773,10 @@ const App = {
         if (!disp) return;
         const val = this.calcExpression || '0';
         disp.value = val;
-        // Adaptive font size based on length
+        // Tamanho da fonte conforme o comprimento
         const len = val.replace('-', '').length;
         disp.style.fontSize = len <= 8 ? '48px' : len <= 10 ? '38px' : len <= 13 ? '30px' : '24px';
-        // AC vs C label
+        // Rótulo AC ou C
         if (acBtn) acBtn.textContent = this.calcExpression ? 'C' : 'AC';
     },
 
@@ -804,7 +806,7 @@ const App = {
                     SoundEngine.save();
                 } catch (e) {
                     const disp = document.getElementById('calc-display');
-                    if (disp) { disp.value = 'Error'; disp.style.fontSize = '32px'; }
+                    if (disp) { disp.value = 'Erro'; disp.style.fontSize = '32px'; }
                     this.calcExpression = '';
                     this.calcLastResult = false;
                     SoundEngine.error();
@@ -832,18 +834,18 @@ const App = {
         document.addEventListener('mouseup', up);
     },
 
-    // ─── API Helper ──────────────────────────────────────────
+    // ─── Auxiliar de API ──────────────────────────────────────
     async api(method, ...args) {
         try {
             return await pywebview.api[method](...args);
         } catch (err) {
-            console.error(`API error (${method}):`, err);
+            console.error(`Erro da API (${method}):`, err);
             UI.toast(`Erro da API: ${err.message || 'Erro desconhecido'}`, 'error');
             throw err;
         }
     },
 
-    // ─── Print Button Context ─────────────────────────────────
+    // ─── Contexto do botão de imprimir ────────────────────────
     _updatePrintBtn(page) {
         const btn = document.getElementById('print-btn');
         if (!btn) return;
@@ -861,10 +863,10 @@ const App = {
     }
 };
 
-// ─── Boot ────────────────────────────────────────────────────
+// ─── Inicialização ────────────────────────────────────────
 window.addEventListener('pywebviewready', () => App.init());
 
-// ─── AutoSave Utility ────────────────────────────────────────
+// ─── Utilitário de salvamento automático ──────────────────
 const AutoSave = {
     _timers: new Map(),
 
@@ -888,9 +890,9 @@ const AutoSave = {
     detach() { this._timers.clear(); }
 };
 
-// ─── Global Interaction Hooks ────────────────────────────────
+// ─── Ganchos globais de interação ─────────────────────────
 
-// Ripple position tracker
+// Posição do efeito ripple
 document.addEventListener('mousedown', e => {
     const btn = e.target.closest('.btn');
     if (!btn) return;
@@ -899,30 +901,30 @@ document.addEventListener('mousedown', e => {
     btn.style.setProperty('--ry', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
 }, true);
 
-// Global click sound (buttons, cards, sidebar — not submits)
+// Som global de clique (botões, cartões, barra lateral — sem envios de formulário)
 document.addEventListener('click', e => {
     if (!SoundEngine.enabled) return;
     const btn = e.target.closest('button:not([type=submit]), .btn:not([type=submit]), .sidebar-link');
     if (!btn) return;
-    if (btn.classList.contains('sidebar-link')) return; // navigation handled
+    if (btn.classList.contains('sidebar-link')) return; // navegação já tratada
     SoundEngine.click();
 }, true);
 
-// Form submit sound
+// Som ao enviar formulário
 document.addEventListener('submit', () => {
     SoundEngine.save();
 }, true);
 
-// ─── Global JS Error → Backend Logger ──────────────────────────
+// ─── Erro global de JS → registro no servidor ─────────────
 window.addEventListener('error', (event) => {
     try {
-        const msg = event.message || 'Unknown JS error';
+        const msg = event.message || 'Erro desconhecido de JavaScript';
         const src = `${event.filename || '?'}:${event.lineno || 0}`;
         const stack = event.error ? (event.error.stack || '') : '';
         if (window.pywebview && window.pywebview.api) {
             pywebview.api.log_frontend_error(src, msg, stack);
         }
-    } catch (e) { /* silent */ }
+    } catch (e) { /* silencioso */ }
 });
 
 window.addEventListener('unhandledrejection', (event) => {
@@ -933,5 +935,5 @@ window.addEventListener('unhandledrejection', (event) => {
         if (window.pywebview && window.pywebview.api) {
             pywebview.api.log_frontend_error('Promise', msg, stack);
         }
-    } catch (e) { /* silent */ }
+    } catch (e) { /* silencioso */ }
 });

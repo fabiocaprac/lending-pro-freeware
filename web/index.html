@@ -115,6 +115,10 @@
                 <i data-lucide="calendar-check" class="w-4 h-4"></i>
                 <span>Cobrança</span>
             </a>
+            <a class="sidebar-link" data-page="reconciliation" onclick="App.navigate('reconciliation')">
+                <i data-lucide="landmark" class="w-4 h-4"></i>
+                <span>Conciliação</span>
+            </a>
             <a class="sidebar-link" data-page="alerts" onclick="App.navigate('alerts')">
                 <i data-lucide="bell-ring" class="w-4 h-4"></i>
                 <span>Alertas</span>
@@ -140,7 +144,7 @@
                 <i data-lucide="info" class="w-4 h-4"></i>
                 <span>Sobre</span>
             </a>
-            <a class="sidebar-link" data-page="logs" onclick="App.navigate('logs')" title="Error and event log">
+            <a class="sidebar-link" data-page="logs" onclick="App.navigate('logs')" title="Registro de erros e eventos">
                 <i data-lucide="scroll-text" class="w-4 h-4"></i>
                 <span>Registros</span>
             </a>
@@ -315,7 +319,7 @@
                     <div class="pdf-spinner"></div>
                     <p class="text-white/70 mt-3 text-sm">Gerando PDF…</p>
                 </div>
-                <iframe id="pdf-viewer-frame" class="pdf-viewer-frame hidden" title="PDF Preview"></iframe>
+                <iframe id="pdf-viewer-frame" class="pdf-viewer-frame hidden" title="Pré-visualização do PDF"></iframe>
             </div>
         </div>
     </div>
@@ -323,6 +327,7 @@
     <!-- ═══ Scripts ═══ -->
     <script src="i18n.js"></script>
     <script src="components.js"></script>
+    <script src="collection_whatsapp.js"></script>
     <script src="pages/dashboard.js"></script>
     <script src="pages/clients.js"></script>
     <script src="pages/client_detail.js"></script>
@@ -330,6 +335,7 @@
     <script src="pages/loan_detail.js"></script>
     <script src="pages/payments.js"></script>
     <script src="pages/calendar.js"></script>
+    <script src="pages/reconciliation.js"></script>
     <script src="pages/alerts.js"></script>
     <script src="pages/commissions.js"></script>
     <script src="pages/settings.js"></script>

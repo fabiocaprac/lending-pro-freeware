@@ -1,6 +1,6 @@
 /**
- * Prazo Certo — Loans Page
- * List all loans with status filter and create new loans.
+ * Prazo Certo — Página de empréstimos
+ * Lista os empréstimos com filtro por situação e cria novos contratos.
  */
 const LoansPage = {
     currentPage: 1,
@@ -14,20 +14,20 @@ const LoansPage = {
                 <div class="flex items-center gap-3">
                     <div class="relative">
                         <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
-                        <input type="text" id="loan-search" class="input pl-10 w-64" placeholder="Search by client..."
+                        <input type="text" id="loan-search" class="input pl-10 w-64" placeholder="Buscar por cliente..."
                                value="${this.searchQuery}" oninput="LoansPage.onSearch(this.value)">
                     </div>
                     <div class="flex bg-gray-100 dark:bg-slate-800 rounded-xl p-1 gap-1 flex-wrap">
                         ${['all', 'active', 'paid', 'refinanced', 'defaulted'].map(s => `
                             <button onclick="LoansPage.filterStatus('${s}')" 
                                     class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${this.statusFilter === s ? 'bg-white dark:bg-slate-700 shadow text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700'}">
-                                ${s.charAt(0).toUpperCase() + s.slice(1)}
+                                ${{ all: 'Todos', active: 'Ativos', paid: 'Quitados', refinanced: 'Renegociados', defaulted: 'Inadimplentes' }[s] || s}
                             </button>
                         `).join('')}
                     </div>
                 </div>
                 <button onclick="LoansPage.showCreateForm()" class="btn btn-primary">
-                    <i data-lucide="plus" class="w-4 h-4"></i> New Loan
+                    <i data-lucide="plus" class="w-4 h-4"></i> Novo empréstimo
                 </button>
             </div>
             <div id="loans-table-container">${UI.skeleton(5)}</div>
@@ -55,14 +55,14 @@ const LoansPage = {
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>Client</th>
+                            <th>Cliente</th>
                             <th>Principal</th>
-                            <th>Rate</th>
-                            <th>Term</th>
-                            <th>Installment</th>
-                            <th>Paid</th>
-                            <th>Status</th>
-                            <th>Start</th>
+                            <th>Taxa</th>
+                            <th>Prazo</th>
+                            <th>Parcela</th>
+                            <th>Pago</th>
+                            <th>Situação</th>
+                            <th>Início</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -81,11 +81,11 @@ const LoansPage = {
                                 <td><span class="font-semibold text-sm">${UI.formatCurrency(l.principal)}</span></td>
                                 <td>
                                     <div class="flex flex-col gap-0.5">
-                                        <span class="text-sm font-semibold">${(l.interest_rate / (l.original_term_months || l.term_months)).toFixed(2)}%<span class="text-xs font-normal text-gray-400 dark:text-slate-500">/mo</span></span>
-                                        <span class="text-xs px-1.5 py-0.5 rounded-md inline-block w-fit font-medium ${l.interest_type === 'fixed' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' : 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400'}">${l.interest_type === 'fixed' ? 'Fixed' : 'Declining'}</span>
+                                        <span class="text-sm font-semibold">${UI.formatPercent(l.interest_rate / (l.original_term_months || l.term_months))}<span class="text-xs font-normal text-gray-400 dark:text-slate-500">/mês</span></span>
+                                        <span class="text-xs px-1.5 py-0.5 rounded-md inline-block w-fit font-medium ${l.interest_type === 'fixed' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' : 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400'}">${l.interest_type === 'fixed' ? 'Fixa' : 'Decrescente'}</span>
                                     </div>
                                 </td>
-                                <td><span class="text-sm">${l.term_months}mo · ${(l.repayment_frequency || 'monthly').replace('biweekly', '2 weeks')}</span></td>
+                                <td><span class="text-sm">${l.term_months} meses · ${{ monthly: 'mensal', biweekly: 'quinzenal', weekly: 'semanal', daily: 'diária' }[l.repayment_frequency || 'monthly'] || l.repayment_frequency}</span></td>
                                 <td><span class="text-sm">${UI.formatCurrency(l.installment_amount || l.monthly_payment)}</span></td>
                                 <td>
                                     <div class="flex items-center gap-2">
@@ -93,7 +93,7 @@ const LoansPage = {
                                             <div class="h-1.5 rounded-full ${l.status === 'paid' ? 'bg-green-500' : l.status === 'defaulted' ? 'bg-red-500' : 'bg-blue-500'}" 
                                                  style="width: ${paidPct}%"></div>
                                         </div>
-                                        <span class="text-xs text-gray-400">${paidPct}%</span>
+                                        <span class="text-xs text-gray-400">${UI.formatPercent(paidPct, 0)}</span>
                                     </div>
                                 </td>
                                 <td>${UI.badge(l.status)}</td>
@@ -114,10 +114,10 @@ const LoansPage = {
         const hiddenInput = document.getElementById('client_id_hidden');
         const display = document.getElementById('client-selected-display');
 
-        // Clear selection if user is typing again
+        // Limpa a seleção se a pessoa voltar a digitar
         if (hiddenInput) hiddenInput.value = '';
         if (display) {
-            display.textContent = 'No client selected';
+            display.textContent = 'Nenhum cliente selecionado';
             display.className = 'text-xs mt-1 text-gray-400 dark:text-slate-500';
         }
 
@@ -136,7 +136,7 @@ const LoansPage = {
         if (!results) return;
 
         if (filtered.length === 0) {
-            results.innerHTML = '<div class="px-4 py-3 text-sm text-gray-400 dark:text-slate-500">No clients found</div>';
+            results.innerHTML = '<div class="px-4 py-3 text-sm text-gray-400 dark:text-slate-500">Nenhum cliente encontrado</div>';
             results.classList.remove('hidden');
             return;
         }
@@ -161,7 +161,7 @@ const LoansPage = {
         if (searchInput) searchInput.value = name;
         if (results) results.classList.add('hidden');
         if (display) {
-            display.textContent = `Selected: ${name} (${id})`;
+            display.textContent = `Selecionado: ${name} (${id})`;
             display.className = 'text-xs mt-1 text-green-600 dark:text-green-400 font-medium';
         }
         SoundEngine.click();
@@ -189,14 +189,14 @@ const LoansPage = {
             App.api('get_collectors', true),
         ]);
         if (clients.length === 0) {
-            UI.toast('Please create a client first', 'warning');
+            UI.toast('Cadastre um cliente primeiro', 'warning');
             ClientsPage.showCreateForm();
             return;
         }
         const defaultRate = settings.default_interest_rate || '5.0';
         const defaultType = settings.default_interest_type || 'fixed';
 
-        // Si on vient d'une fiche client, on verrouille le client
+        // Se vier da ficha do cliente, o cliente fica travado
         const presetClient = presetClientId ? clients.find(c => c.id === presetClientId) : null;
         const clientField = presetClient
             ? `<div class="flex items-center gap-3 p-3 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/40">
@@ -205,24 +205,24 @@ const LoansPage = {
                         <p class="font-semibold text-sm text-gray-800 dark:text-white truncate">${presetClient.first_name} ${presetClient.last_name}</p>
                         <p class="text-xs text-blue-500 dark:text-blue-400 font-mono">${presetClient.id}</p>
                     </div>
-                    <span class="text-xs px-2 py-1 bg-blue-100 dark:bg-blue-800/40 text-blue-600 dark:text-blue-300 rounded-lg font-medium flex-shrink-0">Client actuel</span>
+                    <span class="text-xs px-2 py-1 bg-blue-100 dark:bg-blue-800/40 text-blue-600 dark:text-blue-300 rounded-lg font-medium flex-shrink-0">Cliente atual</span>
                     <input type="hidden" name="client_id" value="${presetClient.id}">
                </div>`
             : `<div class="relative">
-                    <input id="client-search-input" class="input" placeholder="Type 3+ letters to search client..."
+                    <input id="client-search-input" class="input" placeholder="Digite 3 ou mais letras para buscar o cliente..."
                            oninput="LoansPage.searchClient(this.value)" autocomplete="off">
                     <div id="client-search-results" class="absolute z-50 w-full mt-1 rounded-xl overflow-hidden shadow-xl border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 hidden max-h-48 overflow-y-auto"></div>
                     <input type="hidden" name="client_id" id="client_id_hidden" required>
-                    <p id="client-selected-display" class="text-xs mt-1 text-gray-400 dark:text-slate-500">No client selected</p>
+                    <p id="client-selected-display" class="text-xs mt-1 text-gray-400 dark:text-slate-500">Nenhum cliente selecionado</p>
                </div>`;
 
-        // Store clients for local search
+        // Guarda os clientes para a busca local
         LoansPage._allClients = clients;
 
-        UI.showModal('New Loan', `
+        UI.showModal('Novo empréstimo', `
             <form onsubmit="LoansPage.submitCreate(event)" class="space-y-4">
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Client *</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Cliente *</label>
                     ${clientField}
                 </div>
                 <div class="grid grid-cols-2 gap-4">
@@ -232,7 +232,7 @@ const LoansPage = {
                                oninput="LoansPage.previewLoan()">
                     </div>
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Interest Rate (%) *</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Taxa de juros (%) *</label>
                         <input name="rate" type="number" class="input" required min="0" max="100" step="0.01" inputmode="decimal" value="${defaultRate}"
                                oninput="LoansPage.previewLoan()">
                     </div>
@@ -241,37 +241,37 @@ const LoansPage = {
                     <div>
                         <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Tipo de juros</label>
                         <select name="interest_type" class="input select" onchange="LoansPage.previewLoan()">
-                            <option value="fixed" ${defaultType === 'fixed' ? 'selected' : ''}>Fixed Rate</option>
-                            <option value="declining" ${defaultType === 'declining' ? 'selected' : ''}>Declining Balance</option>
+                            <option value="fixed" ${defaultType === 'fixed' ? 'selected' : ''}>Taxa fixa</option>
+                            <option value="declining" ${defaultType === 'declining' ? 'selected' : ''}>Saldo decrescente</option>
                         </select>
                     </div>
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Term (months) *</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Prazo (meses) *</label>
                         <input name="term_months" type="number" class="input" required min="1" max="120" value="6"
                                oninput="LoansPage.previewLoan()">
                     </div>
                 </div>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Rate Duration</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Período da taxa</label>
                     <select name="rate_duration" class="input select" onchange="LoansPage.previewLoan()">
-                        <option value="monthly" selected>Per Month</option>
-                        <option value="total">Total for entire term</option>
+                        <option value="monthly" selected>Ao mês</option>
+                        <option value="total">Total de todo o prazo</option>
                     </select>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Repayment Frequency</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Frequência das parcelas</label>
                         <select name="repayment_frequency" class="input select" onchange="LoansPage.previewLoan()">
-                            <option value="monthly">Monthly</option>
-                            <option value="biweekly">Every 2 weeks</option>
-                            <option value="weekly">Weekly</option>
-                            <option value="daily">Daily</option>
+                            <option value="monthly">Mensal</option>
+                            <option value="biweekly">Quinzenal (a cada 2 semanas)</option>
+                            <option value="weekly">Semanal</option>
+                            <option value="daily">Diária</option>
                         </select>
                     </div>
                     <div>
-                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Collector</label>
+                        <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Cobrador</label>
                         <select name="collector_id" class="input select">
-                            <option value="">— Unassigned —</option>
+                            <option value="">— Sem cobrador —</option>
                             ${(collectors || []).map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
                         </select>
                     </div>
@@ -289,69 +289,69 @@ const LoansPage = {
                 <label class="flex items-start gap-3 p-3 rounded-xl cursor-pointer" style="background:var(--surface-2);">
                     <input name="interest_deducted_upfront" type="checkbox" class="mt-0.5" onchange="LoansPage.previewLoan()">
                     <span>
-                        <span class="block text-sm font-medium">Deduct interest upfront</span>
-                        <span class="block text-xs mt-0.5" style="color:var(--text-tertiary)">Interest is withheld from disbursement and is not charged again in installments.</span>
+                        <span class="block text-sm font-medium">Descontar os juros antecipadamente</span>
+                        <span class="block text-xs mt-0.5" style="color:var(--text-tertiary)">Os juros são retidos na liberação e não são cobrados novamente nas parcelas.</span>
                     </span>
                 </label>
                 <div>
-                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Start Date *</label>
+                    <label class="text-sm font-medium text-gray-600 dark:text-slate-400 mb-1 block">Data de início *</label>
                     <input name="start_date" type="date" class="input" required value="${new Date().toISOString().split('T')[0]}" onchange="LoansPage.previewLoan()">
                 </div>
 
-                <!-- Loan Preview -->
+                <!-- Simulação do empréstimo -->
                 <div id="loan-preview" class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800/30 hidden">
-                    <p class="text-xs font-semibold text-blue-600 dark:text-blue-400 mb-2">LOAN PREVIEW</p>
+                    <p class="text-xs font-semibold text-blue-600 dark:text-blue-400 mb-2">SIMULAÇÃO DO EMPRÉSTIMO</p>
                     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 text-center">
                         <div>
                             <p class="text-lg font-bold text-gray-800 dark:text-white" id="preview-monthly">—</p>
-                            <p class="text-xs text-gray-500 dark:text-slate-400">Installment</p>
+                            <p class="text-xs text-gray-500 dark:text-slate-400">Parcela</p>
                         </div>
                         <div>
                             <p class="text-lg font-bold text-green-600 dark:text-green-400" id="preview-interest">—</p>
-                            <p class="text-xs text-gray-500 dark:text-slate-400">Total Interest</p>
+                            <p class="text-xs text-gray-500 dark:text-slate-400">Juros totais</p>
                         </div>
                         <div>
                             <p class="text-lg font-bold text-gray-800 dark:text-white" id="preview-total">—</p>
-                            <p class="text-xs text-gray-500 dark:text-slate-400">Total Amount</p>
+                            <p class="text-xs text-gray-500 dark:text-slate-400">Valor total</p>
                         </div>
                         <div>
                             <p class="text-lg font-bold text-blue-600 dark:text-blue-400" id="preview-disbursed">—</p>
-                            <p class="text-xs text-gray-500 dark:text-slate-400">Net Disbursed</p>
+                            <p class="text-xs text-gray-500 dark:text-slate-400">Valor líquido liberado</p>
                         </div>
                         <div>
                             <p class="text-lg font-bold text-purple-600 dark:text-purple-400" id="preview-taeg">—</p>
-                            <p class="text-xs text-gray-500 dark:text-slate-400">Effective APR</p>
+                            <p class="text-xs text-gray-500 dark:text-slate-400">CET efetivo</p>
                         </div>
                     </div>
                 </div>
 
                 <details class="rounded-xl p-3" style="background:var(--surface-2);">
-                    <summary class="cursor-pointer text-sm font-semibold">Optional guarantor / co-maker</summary>
+                    <summary class="cursor-pointer text-sm font-semibold">Avalista / fiador (opcional)</summary>
                     <div class="grid grid-cols-2 gap-3 mt-3">
-                        <input name="guarantor_name" class="input" placeholder="Full name">
-                        <input name="guarantor_contact" class="input" placeholder="Contact number">
-                        <input name="guarantor_relation" class="input" placeholder="Relationship">
-                        <input name="guarantor_id_number" class="input" placeholder="ID number">
+                        <input name="guarantor_name" class="input" placeholder="Nome completo">
+                        <input name="guarantor_contact" class="input" placeholder="Telefone">
+                        <input name="guarantor_relation" class="input" placeholder="Parentesco ou relação">
+                        <input name="guarantor_id_number" class="input" placeholder="RG ou documento">
                     </div>
                 </details>
                 <details class="rounded-xl p-3" style="background:var(--surface-2);">
-                    <summary class="cursor-pointer text-sm font-semibold">Optional collateral</summary>
+                    <summary class="cursor-pointer text-sm font-semibold">Garantia (opcional)</summary>
                     <div class="grid grid-cols-2 gap-3 mt-3">
-                        <input name="collateral_description" class="input col-span-2" placeholder="Asset description">
+                        <input name="collateral_description" class="input col-span-2" placeholder="Descrição do bem">
                         <select name="collateral_type" class="input select">
-                            <option value="vehicle">Vehicle</option><option value="real_estate">Real estate</option>
-                            <option value="equipment">Equipment</option><option value="jewelry">Jewelry</option>
-                            <option value="electronics">Electronics</option><option value="other">Other</option>
+                            <option value="vehicle">Veículo</option><option value="real_estate">Imóvel</option>
+                            <option value="equipment">Equipamento</option><option value="jewelry">Joias</option>
+                            <option value="electronics">Eletrônicos</option><option value="other">Outro</option>
                         </select>
-                        <input name="collateral_value" type="number" min="0" step="0.01" class="input" placeholder="Estimated value">
-                        <input name="collateral_serial" class="input" placeholder="Serial / title number">
-                        <input name="collateral_plate" class="input" placeholder="Plate number">
+                        <input name="collateral_value" type="number" min="0" step="0.01" class="input" placeholder="Valor estimado">
+                        <input name="collateral_serial" class="input" placeholder="Nº de série / matrícula">
+                        <input name="collateral_plate" class="input" placeholder="Placa">
                     </div>
                 </details>
 
                 <div class="flex gap-3 justify-end pt-2">
                     <button type="button" onclick="UI.closeModal()" class="btn btn-ghost">Cancelar</button>
-                    <button type="submit" class="btn btn-primary"><i data-lucide="check" class="w-4 h-4"></i> Create Loan</button>
+                    <button type="submit" class="btn btn-primary"><i data-lucide="check" class="w-4 h-4"></i> Criar empréstimo</button>
                 </div>
             </form>
         `, { width: 'max-w-3xl' });
@@ -395,7 +395,7 @@ const LoansPage = {
             document.getElementById('preview-interest').textContent = UI.formatCurrency(preview.total_interest);
             document.getElementById('preview-total').textContent = UI.formatCurrency(preview.total_amount);
             document.getElementById('preview-disbursed').textContent = UI.formatCurrency(preview.disbursed_amount);
-            document.getElementById('preview-taeg').textContent = `${Number(preview.taeg || 0).toFixed(2)}%`;
+            document.getElementById('preview-taeg').textContent = UI.formatPercent(preview.taeg);
         } catch (e) { }
     },
 
@@ -404,7 +404,7 @@ const LoansPage = {
         const form = e.target;
         const clientId = form.client_id.value.trim();
         if (!clientId) {
-            UI.toast('Please select a client from the search results before creating the loan.', 'warning');
+            UI.toast('Selecione um cliente nos resultados da busca antes de criar o empréstimo.', 'warning');
             return;
         }
 
@@ -445,11 +445,11 @@ const LoansPage = {
             collateral
         );
         if (!result || result.success === false) {
-            UI.toast(result?.error || 'Could not create loan.', 'error');
+            UI.toast(result?.error || 'Não foi possível criar o empréstimo.', 'error');
             return;
         }
         UI.closeModal();
-        UI.toast(`Loan #${result.loan_id} cadastrado com sucesso!`, 'success');
+        UI.toast(`Empréstimo nº ${result.loan_id} cadastrado com sucesso!`, 'success');
         App.navigate('loan_detail', { id: result.loan_id });
     }
 };
